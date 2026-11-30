@@ -1,9 +1,14 @@
 #!/bin/bash
-# usage: build.sh  (lines.json から音声→映像→MP4)  ※ /tmp/tts に pyopenjtalk numpy pillow が入っている前提
+# usage: build.sh                      … Open JTalk の音声で作る
+#        AUDIO_DIR=フォルダ build.sh   … 01.mp3〜NN.mp3（1セリフ1ファイル）の音声で作る  ※ /tmp/tts に pyopenjtalk numpy pillow が入っている前提
 set -e
 cd "$(dirname "$0")"
 PY=/tmp/tts/bin/python
-TTS_SPEED=${TTS_SPEED:-1.0} $PY tts_mix.py lines.json out
+if [ -n "$AUDIO_DIR" ]; then
+  $PY mix_lines.py lines.json "$AUDIO_DIR" out          # 自分で作った音声（ゆっくりボイス等）を使う
+else
+  TTS_SPEED=${TTS_SPEED:-1.05} $PY tts_mix.py lines.json out   # Open JTalk で合成
+fi
 N=$($PY -c "import json,math;print(math.ceil((json.load(open('out/timings.json'))['total_sec']+0.6)*30))")
 Q=$((N/4+1))
 for i in 0 1 2 3; do

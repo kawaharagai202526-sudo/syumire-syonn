@@ -8,7 +8,7 @@ meta = json.load(open(os.path.join(here, 'lines.json'), encoding='utf-8'))
 tm = {t['id']: t for t in json.load(open(os.path.join(here, 'out/timings.json'), encoding='utf-8'))['lines']}
 out = ['大東亜戦争 第43回：レイテ沖海戦　話者付き読み上げ台本', '',
        '女声2＝ナレーション（女性の声）／中性＝登場人物の言葉（中性の声）。',
-       '動画の音声は Open JTalk（HTSボイス「Mei」）で速度1.0、中性は音の高さを8半音下げて合成（tts_mix.py）。',
+       '動画の音声は Open JTalk（HTSボイス「Mei」）で速度1.05、中性は音の高さを8半音下げて合成（tts_mix.py）。',
        '各セリフの開始〜終了秒は、動画の音声の実測値と一致。', '']
 for l in meta['lines']:
     t = tm[l['id']]
