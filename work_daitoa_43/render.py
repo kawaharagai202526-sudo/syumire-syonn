@@ -211,8 +211,8 @@ def camera(sc, t):
         (0.0, (122.0, 15.0, 36, 56)),
         (sc.S('bg'), (122.0, 15.0, 34, 56)), (sc.E('bg'), (125.0, 11.8, 13, 50)),
         (sc.S('plan') + 0.3, (123.5, 14.5, 31, 58)), (sc.E('plan'), (123.0, 14.0, 30, 58)),
-        (sc.S('ev') + 0.5, (122.8, 12.8, 11, 52)), (lerp(sc.S('ev'), sc.E('ev'), 0.55), (124.2, 11.5, 11, 52)), (sc.E('ev'), (125.3, 10.2, 9, 50)),
-        (sc.S('qi'), (124.0, 12.0, 20, 60)), (sc.E('q'), (124.5, 12.0, 20, 60)),
+        (sc.S('ev') + 0.5, (122.8, 12.8, 11, 52)), (sc.E('ev'), (124.0, 12.2, 12, 52)),
+        (sc.S('qi') + 0.3, (125.3, 10.2, 9, 50)), (sc.E('q'), (125.3, 10.4, 9, 50)),
         (sc.S('sam'), (125.4, 11.8, 10, 52)), (sc.E('sam'), (125.5, 11.9, 10, 52)),
         (sc.S('turn'), (125.4, 12.0, 11, 52)), (sc.E('turn'), (125.2, 12.2, 13, 54)),
         (sc.S('res'), (123.0, 14.0, 30, 58)), (sc.total, (123.0, 14.0, 32, 58)),
@@ -226,13 +226,13 @@ def camera(sc, t):
 def fleets(sc, t):
     k_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 3), (sc.S('ev'), 3), (lerp(sc.S('ev'), sc.E('ev'), .5), 5), (sc.E('ev'), 6),
                      (sc.S('sam'), 6), (sc.E('sam'), 8), (sc.S('turn'), 8), (lerp(sc.S('turn'), sc.E('turn'), .3), 8), (sc.E('turn'), 10.9), (1e9, 10.9)], t)
-    n_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 3), (sc.S('ev'), 3), (lerp(sc.S('ev'), sc.E('ev'), .55), 6), (sc.E('ev'), 8), (1e9, 8)], t)
+    n_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 3), (sc.S('ev'), 3), (sc.E('ev'), 6), (lerp(sc.S('qi'), sc.E('q'), .5), 8), (1e9, 8)], t)
     o_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 2), (sc.S('ev'), 2), (sc.E('ev'), 2.8), (sc.E('sam'), 3.6), (sc.E('turn'), 4), (1e9, 4)], t)
     h_idx = anchors([(0, 0), (sc.S('ev'), 0), (sc.E('ev'), 1.2), (sc.E('sam'), 1.6), (sc.E('turn'), 2), (1e9, 2)], t)
     return k_idx, n_idx, o_idx, h_idx
 
 def musashi_sink(sc, t): return sm((t - lerp(sc.S('ev'), sc.E('ev'), .40)) / 2.2)
-def nishimura_sink(sc, t): return sm((t - lerp(sc.S('ev'), sc.E('ev'), .80)) / 3.0)
+def nishimura_sink(sc, t): return sm((t - lerp(sc.S('qi'), sc.E('q'), .55)) / 3.0)
 
 def render(sc, t):
     cam = camera(sc, t)
@@ -269,8 +269,8 @@ def render(sc, t):
         tp = sm((t - sc.S('sam')) / 1.2)
         for i, (dx, dy) in enumerate([(0, 0), (0.35, 0.25), (-0.3, 0.3), (0.2, -0.3)]):
             draw_ship(dr, cam, 126.55 + dx, 11.3 + dy, math.pi * 0.9, 'CVE', mix(SEA_BOT, US, tp), sc=0.9)
-    if t >= lerp(sc.S('ev'), sc.E('ev'), 0.5):    # スリガオ海峡の米艦
-        up = sm((t - lerp(sc.S('ev'), sc.E('ev'), 0.5)) / 1.5)
+    if t >= sc.S('qi') - 0.3:    # スリガオ海峡の米艦
+        up = sm((t - sc.S('qi') + 0.3) / 1.5)
         for i, (dx, dy) in enumerate([(0.0, 0.0), (0.3, 0.1), (-0.3, 0.1)]):
             draw_ship(dr, cam, 125.5 + dx, 10.95 + dy, -math.pi / 2, 'DD', mix(SEA_BOT, US, up), sc=0.9)
     # 日本艦隊
@@ -295,9 +295,9 @@ def render(sc, t):
         tag(ox, oy, '小沢艦隊（おとり）', JP, -52, 28)
         tag(hx, hy, '米第3艦隊', US, -48, 26)
     if pl0 <= t < sc.S('res') - 0.2: tag(kx, ky, '栗田艦隊', JP, -52, 30)
-    if pl0 <= t < qi0 and ns <= 0.1: tag(nx, ny, '西村艦隊', JP, 44, 28)
-    if ev0 <= t < qi0 and ms > 0.05: tag(kx - 0.45 * math.cos(kh), ky, '戦艦武蔵が沈没', (255, 235, 120), 56, 28)
-    if ev0 <= t < qi0 and ns > 0.1: tag(nx - 0.5, ny, '西村艦隊 壊滅', (255, 235, 120), 80, 28)
+    if pl0 <= t < sc.E('q') and ns <= 0.1: tag(nx, ny, '西村艦隊', JP, 44, 28)
+    if ev0 <= t < sc.E('ev') + 1.0 and ms > 0.05: tag(kx - 0.45 * math.cos(kh), ky, '戦艦武蔵が沈没', (255, 235, 120), 56, 28)
+    if qi0 <= t < sc.E('q') + 1.5 and ns > 0.1: tag(nx - 0.5, ny, '西村艦隊の大半が沈没', (255, 235, 120), 80, 28)
     if sc.S('sam') <= t < sc.S('res'): tag(126.55, 11.3, '米護衛空母の部隊', US, 64, 26)
     # 暗幕 + 数字パネル / 次回予告
     dr2 = ImageDraw.Draw(img)

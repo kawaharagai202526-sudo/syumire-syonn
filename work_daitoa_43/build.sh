@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 PY=/tmp/tts/bin/python
-TTS_SPEED=${TTS_SPEED:-0.95} $PY tts_mix.py lines.json out
+TTS_SPEED=${TTS_SPEED:-1.0} $PY tts_mix.py lines.json out
 N=$($PY -c "import json,math;print(math.ceil((json.load(open('out/timings.json'))['total_sec']+0.6)*30))")
 Q=$((N/4+1))
 for i in 0 1 2 3; do
