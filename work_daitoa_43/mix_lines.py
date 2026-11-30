@@ -2,11 +2,13 @@
 """ゆっくりボイスメーカー等で作った「1セリフ1ファイル」の音声（mp3/wav）から、動画用のミックス音声と実測タイムラインを作る。
 usage: mix_lines.py lines.json 音声フォルダ out_dir
   音声フォルダには、セリフ番号どおりに 01.mp3, 02.mp3, ... （wav/m4a でも可）を置く。
+  環境変数 AUDIO_SPEED=1.25 を付けると、全セリフを1.25倍速にする。
   出力: out_dir/voice.wav  out_dir/timings.json   （tts_mix.py と同じ形式。build.sh が AUDIO_DIR 指定で使う）
 """
 import sys, json, os, glob, wave, subprocess
 import numpy as np
 SR = 48000; GAP = 0.35; HEAD = 0.3
+AUDIO_SPEED = float(os.environ.get('AUDIO_SPEED', '1.0'))   # 例: 1.25 で全セリフを1.25倍速（音の高さは変えずに速くする）
 lines = json.load(open(sys.argv[1], encoding='utf-8'))['lines']; adir = sys.argv[2]; out = sys.argv[3]
 os.makedirs(out, exist_ok=True)
 
@@ -17,7 +19,8 @@ def find(i):
     sys.exit(f'音声ファイルが見つかりません: セリフ{i} （{adir}/{i:02d}.mp3 など）')
 
 def load(path):
-    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', path, '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'],
+    af = ['-af', f'atempo={AUDIO_SPEED}'] if abs(AUDIO_SPEED - 1.0) > 1e-6 else []
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', path] + af + ['-f', 's16le', '-ac', '1', '-ar', str(SR), '-'],
                          capture_output=True, check=True).stdout
     x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
     nz = np.where(np.abs(x) > 0.01)[0]          # 前後の無音を削る（0.05秒だけ残す）
