@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""疑似3D（透視投影）で描くレイテ沖海戦の解説動画レンダラ。
+usage: render.py lines.json timings.json out.mp4 voice.wav [--frames a:b] [--png t1,t2,...]
+"""
+import sys, json, math, subprocess, os
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+W, H, FPS = 1080, 1920, 30
+FONT = '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
+_fc = {}
+def F(sz):
+    if sz not in _fc: _fc[sz] = ImageFont.truetype(FONT, sz)
+    return _fc[sz]
+
+# ---------- 色 ----------
+SEA_TOP, SEA_BOT = (12, 28, 52), (22, 70, 96)
+LAND_TOP, LAND_SIDE, LAND_LINE = (92, 112, 86), (52, 66, 52), (150, 170, 130)
+JP, US = (226, 84, 66), (84, 144, 236)   # 日本=朱 / 米=青（国名ラベルでも区別）
+GOLD = (255, 214, 102)
+def mix(a, b, t): return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
+def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
+
+# ---------- 地図データ（lon, lat）簡略化した輪郭 ----------
+LAND = {
+ 'luzon': [(120.4,18.5),(121.9,18.5),(122.3,17.3),(122.0,16.2),(121.6,15.5),(121.8,14.6),(122.5,14.2),(123.5,13.9),(124.2,13.0),(123.6,12.7),(123.0,13.2),(122.0,13.6),(121.2,13.8),(120.6,14.2),(120.5,15.4),(119.9,16.3),(120.3,17.5)],
+ 'mindoro': [(120.4,13.4),(121.3,13.5),(121.5,12.6),(121.2,12.2),(120.8,12.6),(120.6,13.0)],
+ 'panay': [(121.9,11.9),(123.1,11.7),(123.2,10.8),(122.3,10.5),(121.9,11.0)],
+ 'negros': [(122.4,10.9),(123.2,10.9),(123.5,9.8),(123.2,9.1),(122.6,9.3),(122.4,10.0)],
+ 'cebu': [(123.7,11.2),(124.05,10.9),(123.7,9.7),(123.35,9.6),(123.55,10.5)],
+ 'bohol': [(123.8,10.0),(124.6,9.95),(124.5,9.65),(123.9,9.65)],
+ 'samar': [(124.3,12.6),(125.3,12.6),(125.8,11.9),(125.7,11.2),(125.4,11.0),(124.7,11.6),(124.3,12.1)],
+ 'leyte': [(124.35,11.4),(124.9,11.35),(125.0,10.7),(125.1,10.1),(124.8,9.95),(124.4,10.5)],
+ 'mindanao': [(122.0,8.0),(123.0,8.5),(123.4,8.7),(124.1,8.6),(124.9,8.9),(125.4,9.6),(126.0,9.4),(126.5,8.0),(126.3,6.5),(125.6,5.8),(125.0,6.2),(124.0,6.8),(123.5,7.7),(122.2,7.0)],
+ 'palawan': [(117.2,8.4),(118.1,9.3),(118.9,10.1),(119.6,11.2),(120.0,11.4),(119.5,10.2),(118.8,9.1),(117.8,8.2)],
+ 'borneo': [(113.5,2.5),(114.4,4.4),(115.4,5.3),(116.3,6.6),(117.1,7.0),(117.8,6.3),(119.2,5.3),(118.1,4.4),(117.5,4.3),(117.8,3.0),(117.0,1.5),(113.5,1.5)],
+ 'taiwan': [(120.1,22.0),(121.0,22.0),(121.9,24.5),(121.5,25.2),(120.2,23.2)],
+ 'kyushu': [(129.8,33.5),(131.8,33.6),(131.5,31.5),(130.3,31.0),(129.7,32.2)],
+ 'honshu': [(130.8,34.0),(132.5,34.3),(134.5,34.4),(135.6,34.6),(136.0,36.0),(133.0,35.6),(131.0,34.5)],
+}
+LABELS = [('luzon','ルソン島',121.3,16.4),('samar','サマール島',124.95,12.0),('leyte','レイテ島',124.55,10.7),
+          ('mindanao','ミンダナオ島',124.2,7.6),('palawan','パラワン島',118.6,9.4),('borneo','ボルネオ島',115.6,3.2),
+          ('taiwan','台湾',120.9,23.2),('kyushu','九州',130.7,32.6)]
+K_ROUTE = [(114.95,4.9),(116.5,8.5),(117.8,10.5),(119.5,12.0),(121.8,12.9),(122.8,12.7),(124.2,12.55),(125.8,12.2),(126.2,11.4),
+           (125.6,12.2),(124.2,12.55),(122.8,12.7)]   # 栗田艦隊：ブルネイ→サンベルナルジノ海峡→サマール沖→反転
+N_ROUTE = [(115.0,4.9),(116.0,6.6),(117.0,7.8),(119.5,8.6),(121.5,8.6),(123.0,8.9),(124.5,9.1),(125.35,9.8),(125.35,10.4)]
+O_ROUTE = [(132.2,32.0),(130.5,28.0),(129.0,24.5),(127.8,21.0),(126.5,19.4)]
+HAL_ROUTE = [(126.9,14.2),(126.7,16.5),(126.5,18.6)]
+
+# ---------- カメラ ----------
+FPX = 1000.0
+class Cam:
+    def __init__(s, tx, ty, d, el):
+        s.tx, s.ty, s.d, s.el = tx, ty, d, el
+        e = math.radians(el); s.c, s.s = math.cos(e), math.sin(e)
+        s.C = (tx, ty - d * s.c, d * s.s); s.cy = H * 0.46
+    def p(s, x, y, z=0.0):
+        vx, vy, vz = x - s.C[0], y - s.C[1], z - s.C[2]
+        yc = vy * s.s + vz * s.c; zc = vy * s.c - vz * s.s
+        if zc < 0.3: return None
+        return (W / 2 + FPX * vx / zc, s.cy - FPX * yc / zc, zc)
+
+def lerp(a, b, t): return a + (b - a) * t
+
+# ---------- 描画ヘルパ ----------
+def text(dr, xy, s, size, fill=(255,255,255), stroke=(8,14,26), sw=4, anchor='mm'):
+    dr.text(xy, s, font=F(size), fill=fill, stroke_width=sw, stroke_fill=stroke, anchor=anchor)
+
+def chip(dr, xy, s, size, color, anchor='mm'):
+    f = F(size); bb = dr.textbbox(xy, s, font=f, anchor=anchor)
+    pad = 10
+    dr.rounded_rectangle((bb[0]-pad, bb[1]-pad//2-2, bb[2]+pad, bb[3]+pad//2+2), 12, fill=(10,20,36), outline=color, width=3)
+    dr.text(xy, s, font=f, fill=(255,255,255), anchor=anchor)
+
+def poly_pts(cam, pts, z=0.0):
+    out = [cam.p(x, y, z) for x, y in pts]
+    return None if any(o is None for o in out) else [(o[0], o[1]) for o in out]
+
+def draw_land(dr, cam, h=0.22):
+    for name, pts in LAND.items():
+        top = poly_pts(cam, pts, h); base = poly_pts(cam, pts, 0.0)
+        if not top: continue
+        n = len(pts)
+        for i in range(n):
+            j = (i + 1) % n
+            dr.polygon([base[i], base[j], top[j], top[i]], fill=LAND_SIDE)
+        dr.polygon(top, fill=LAND_TOP, outline=LAND_LINE)
+
+def draw_grid(dr, cam):
+    col = mix(SEA_BOT, (120, 170, 200), 0.18)
+    for lon in range(112, 138, 2):
+        a, b = cam.p(lon, 0), cam.p(lon, 36)
+        if a and b: dr.line([a[:2], b[:2]], fill=col, width=1)
+    for lat in range(0, 38, 2):
+        a, b = cam.p(110, lat), cam.p(140, lat)
+        if a and b: dr.line([a[:2], b[:2]], fill=col, width=1)
+
+def box_faces(cx, cy, cz, l, w, h, hd):
+    ch, sh = math.cos(hd), math.sin(hd)
+    def v(dx, dy, dz): return (cx + dx*ch - dy*sh, cy + dx*sh + dy*ch, cz + dz)
+    hl, hw = l/2, w/2
+    P = [v(-hl,-hw,0), v(hl,-hw,0), v(hl,hw,0), v(-hl,hw,0), v(-hl,-hw,h), v(hl,-hw,h), v(hl,hw,h), v(-hl,hw,h)]
+    idx = [(0,1,2,3),(4,5,6,7),(0,1,5,4),(2,3,7,6),(1,2,6,5),(3,0,4,7)]
+    return [[P[i] for i in f] for f in idx]
+
+LIGHT = np.array([-0.4, -0.5, 0.8]); LIGHT /= np.linalg.norm(LIGHT)
+def shade(face):
+    a, b, c = np.array(face[0]), np.array(face[1]), np.array(face[2])
+    n = np.cross(b - a, c - a); nn = np.linalg.norm(n)
+    if nn == 0: return 0.6
+    n /= nn
+    return 0.5 + 0.5 * abs(float(n @ LIGHT))
+
+SHIPS = {  # (長さ, 幅, 高さ, 艦橋(長さ,幅,高さ,前後位置))
+ 'BB': (1.7, 0.46, 0.22, (0.45, 0.3, 0.34, -0.1)),
+ 'CV': (1.9, 0.52, 0.16, (0.35, 0.18, 0.30, 0.45)),
+ 'CA': (1.3, 0.34, 0.18, (0.35, 0.22, 0.26, -0.05)),
+ 'DD': (0.8, 0.2, 0.12, (0.2, 0.14, 0.16, 0.0)),
+ 'CVE': (1.0, 0.3, 0.12, (0.2, 0.12, 0.2, 0.3)),
+}
+def draw_ship(dr, cam, x, y, hd, kind, color, sink=0.0, sc=1.0):
+    if sink >= 0.98: return
+    L, Wd, Hh, (sl, sw_, sh_, so) = SHIPS[kind]
+    s = cam.d * 0.034 * sc
+    z0 = -sink * 0.5 * s
+    col = mix(color, SEA_BOT, sink * 0.9)
+    faces = box_faces(x, y, z0, L*s, Wd*s, Hh*s, hd)
+    ch, sn = math.cos(hd), math.sin(hd)
+    bx, by = x + so*L*s*ch*0.5, y + so*L*s*sn*0.5
+    faces += box_faces(bx, by, z0 + Hh*s, sl*s, sw_*s, sh_*s, hd)
+    items = []
+    for f in faces:
+        pr = [cam.p(*q) for q in f]
+        if any(q is None for q in pr): continue
+        depth = sum(q[2] for q in pr) / 4
+        items.append((depth, [(q[0], q[1]) for q in pr], shade(f)))
+    items.sort(key=lambda t: -t[0])
+    for _, pts, sh in items:
+        c = tuple(min(255, int(col[i] * (0.45 + 0.75 * sh))) for i in range(3))
+        dr.polygon(pts, fill=c, outline=mix(c, (0, 0, 0), 0.5))
+
+def route_pos(route, idx):
+    idx = max(0.0, min(len(route) - 1.0, idx)); i = int(math.floor(idx)); i = min(i, len(route) - 2); f = idx - i
+    a, b = route[i], route[i + 1]
+    return (lerp(a[0], b[0], f), lerp(a[1], b[1], f), math.atan2(b[1] - a[1], b[0] - a[0]))
+
+def draw_trail(dr, cam, route, upto, color, dashed=True, width=5, arrow=True):
+    pts = []
+    n = int(math.ceil(upto))
+    for i in range(0, n + 1):
+        pts.append(route_pos(route, min(i, upto))[:2] if i <= upto else route_pos(route, upto)[:2])
+    if upto > n or not pts: pts.append(route_pos(route, upto)[:2])
+    sp = [cam.p(x, y, 0.03) for x, y in pts]
+    sp = [q for q in sp if q]
+    for a, b in zip(sp, sp[1:]):
+        if dashed:
+            d = math.hypot(b[0]-a[0], b[1]-a[1]); k = max(1, int(d // 22))
+            for m in range(k):
+                t0, t1 = m / k, (m + 0.55) / k
+                dr.line([(lerp(a[0], b[0], t0), lerp(a[1], b[1], t0)), (lerp(a[0], b[0], t1), lerp(a[1], b[1], t1))], fill=color, width=width)
+        else:
+            dr.line([a[:2], b[:2]], fill=color, width=width)
+    if arrow and len(sp) >= 2:
+        a, b = sp[-2], sp[-1]; ang = math.atan2(b[1]-a[1], b[0]-a[0]); r = 24
+        dr.polygon([(b[0]+r*math.cos(ang), b[1]+r*math.sin(ang)), (b[0]+r*0.6*math.cos(ang+2.5), b[1]+r*0.6*math.sin(ang+2.5)), (b[0]+r*0.6*math.cos(ang-2.5), b[1]+r*0.6*math.sin(ang-2.5))], fill=color)
+
+def wrap(s, n=15):
+    if len(s) <= n: return [s]
+    mid = len(s) / 2; best = None
+    for i in range(6, len(s) - 4):
+        if s[i-1] in '、。' or s[i-1] in 'はがをにでとのも' and s[i] not in 'はがをにでとのも、。':
+            sc_ = abs(i - mid) - (3 if s[i-1] in '、。' else 0)
+            if i <= n + 1 and len(s) - i <= n + 1 and (best is None or sc_ < best[0]): best = (sc_, i)
+    if best: return [s[:best[1]], s[best[1]:]]
+    return [s[:n], s[n:]]
+
+def wrap_old(s, n):
+    out, cur = [], ''
+    for ch in s:
+        if ch == '\n' or len(cur) >= n: out.append(cur); cur = '' if ch == '\n' else ch
+        else: cur += ch
+    if cur: out.append(cur)
+    return out
+
+# ---------- シナリオ ----------
+class Scenario:
+    def __init__(s, lines, timings):
+        s.lines = {l['id']: l for l in lines}
+        s.roles = {}
+        s.tm = {t['id']: t for t in timings['lines']}
+        s.total = timings['total_sec'] + 0.6
+    def _i(s, i): return s.roles[i] if isinstance(i, str) else i
+    def S(s, i): return s.tm[s._i(i)]['start']
+    def E(s, i): return s.tm[s._i(i)]['end']
+    def prog(s, i, t, lo=0.0, hi=1.0):
+        a, b = s.S(i), s.E(i)
+        return sm(((t - a) / max(1e-6, b - a) - lo) / (hi - lo))
+    def lin(s, i, t, lo=0.0, hi=1.0):
+        a, b = s.S(i), s.E(i)
+        return max(0.0, min(1.0, ((t - a) / max(1e-6, b - a) - lo) / (hi - lo)))
+
+def anchors(pairs, t):
+    """[(time, value)] 区間線形補間"""
+    if t <= pairs[0][0]: return pairs[0][1]
+    for (t0, v0), (t1, v1) in zip(pairs, pairs[1:]):
+        if t <= t1: return lerp(v0, v1, (t - t0) / max(1e-6, t1 - t0))
+    return pairs[-1][1]
+
+def camera(sc, t):
+    keys = [
+        (0.0, (122.0, 15.0, 36, 56)),
+        (sc.S('bg'), (122.0, 15.0, 34, 56)), (sc.E('bg'), (125.0, 11.8, 13, 50)),
+        (sc.S('plan') + 0.3, (123.5, 14.5, 31, 58)), (sc.E('plan'), (123.0, 14.0, 30, 58)),
+        (sc.S('ev') + 0.5, (122.8, 12.8, 11, 52)), (lerp(sc.S('ev'), sc.E('ev'), 0.55), (124.2, 11.5, 11, 52)), (sc.E('ev'), (125.3, 10.2, 9, 50)),
+        (sc.S('qi'), (124.0, 12.0, 20, 60)), (sc.E('q'), (124.5, 12.0, 20, 60)),
+        (sc.S('sam'), (125.4, 11.8, 10, 52)), (sc.E('sam'), (125.5, 11.9, 10, 52)),
+        (sc.S('turn'), (125.4, 12.0, 11, 52)), (sc.E('turn'), (125.2, 12.2, 13, 54)),
+        (sc.S('res'), (123.0, 14.0, 30, 58)), (sc.total, (123.0, 14.0, 32, 58)),
+    ]
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t <= t1:
+            u = sm((t - t0) / max(1e-6, t1 - t0)) if t1 - t0 > 0 else 1
+            return Cam(*[lerp(v0[k], v1[k], u) for k in range(4)])
+    return Cam(*keys[-1][1])
+
+def fleets(sc, t):
+    k_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 3), (sc.S('ev'), 3), (lerp(sc.S('ev'), sc.E('ev'), .5), 5), (sc.E('ev'), 6),
+                     (sc.S('sam'), 6), (sc.E('sam'), 8), (sc.S('turn'), 8), (lerp(sc.S('turn'), sc.E('turn'), .3), 8), (sc.E('turn'), 10.9), (1e9, 10.9)], t)
+    n_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 3), (sc.S('ev'), 3), (lerp(sc.S('ev'), sc.E('ev'), .55), 6), (sc.E('ev'), 8), (1e9, 8)], t)
+    o_idx = anchors([(0, 0), (sc.S('plan'), 0), (sc.E('plan'), 2), (sc.S('ev'), 2), (sc.E('ev'), 2.8), (sc.E('sam'), 3.6), (sc.E('turn'), 4), (1e9, 4)], t)
+    h_idx = anchors([(0, 0), (sc.S('ev'), 0), (sc.E('ev'), 1.2), (sc.E('sam'), 1.6), (sc.E('turn'), 2), (1e9, 2)], t)
+    return k_idx, n_idx, o_idx, h_idx
+
+def musashi_sink(sc, t): return sm((t - lerp(sc.S('ev'), sc.E('ev'), .40)) / 2.2)
+def nishimura_sink(sc, t): return sm((t - lerp(sc.S('ev'), sc.E('ev'), .80)) / 3.0)
+
+def render(sc, t):
+    cam = camera(sc, t)
+    img = Image.new('RGB', (W, H))
+    # 海のグラデーション
+    img.paste(Image.fromarray(BG), (0, 0))
+    dr = ImageDraw.Draw(img)
+    draw_grid(dr, cam); draw_land(dr, cam)
+    for key, nm, lon, lat in LABELS:
+        q = cam.p(lon, lat, 0.25)
+        if q and cam.d < 22: text(dr, q[:2], nm, 30, (230, 240, 220), sw=3)
+        elif q: text(dr, q[:2], nm, 24, (200, 215, 200), sw=3)
+    k_idx, n_idx, o_idx, h_idx = fleets(sc, t)
+    shown_plan = t >= sc.S('plan') - 0.2
+    # 計画ルート（日本=朱の破線）
+    if shown_plan:
+        pl = sc.prog('plan', t, 0.0, 0.9)
+        draw_trail(dr, cam, O_ROUTE, max(0.01, pl * (len(O_ROUTE) - 1)), JP, True, 5, arrow=pl < 1)
+        draw_trail(dr, cam, K_ROUTE[:9], max(0.01, pl * 8), JP, True, 5, arrow=pl < 1)
+        draw_trail(dr, cam, N_ROUTE, max(0.01, pl * (len(N_ROUTE) - 1)), JP, True, 5, arrow=pl < 1)
+    # 反転の矢印
+    if t >= sc.S('turn'):
+        u = sc.lin('turn', t, 0.15, 0.8)
+        draw_trail(dr, cam, K_ROUTE[8:], max(0.01, u * 3), (255, 235, 120), False, 7)
+    # 米艦隊
+    land_p = sm((t - sc.S('bg')) / 2.0)
+    if t >= sc.S('bg') - 0.1:
+        for i, (dx, dy, k) in enumerate([(0.0, 0.0, 'DD'), (0.35, 0.18, 'DD'), (0.2, -0.3, 'CVE'), (0.6, -0.15, 'DD')]):
+            draw_ship(dr, cam, 125.55 + dx, 10.7 + dy, math.pi, k, mix(SEA_BOT, US, land_p), sc=0.9)
+    hx, hy, hh = route_pos(HAL_ROUTE, h_idx)
+    for i, (dx, dy) in enumerate([(0, 0), (0.45, 0.2), (-0.4, 0.15)]):
+        draw_ship(dr, cam, hx + dx, hy + dy, math.pi / 2, 'CV', US, sc=1.0)
+    if t >= lerp(sc.S('sam'), sc.E('sam'), 0.0):   # タフィ3（護衛空母群）
+        tp = sm((t - sc.S('sam')) / 1.2)
+        for i, (dx, dy) in enumerate([(0, 0), (0.35, 0.25), (-0.3, 0.3), (0.2, -0.3)]):
+            draw_ship(dr, cam, 126.55 + dx, 11.3 + dy, math.pi * 0.9, 'CVE', mix(SEA_BOT, US, tp), sc=0.9)
+    if t >= lerp(sc.S('ev'), sc.E('ev'), 0.5):    # スリガオ海峡の米艦
+        up = sm((t - lerp(sc.S('ev'), sc.E('ev'), 0.5)) / 1.5)
+        for i, (dx, dy) in enumerate([(0.0, 0.0), (0.3, 0.1), (-0.3, 0.1)]):
+            draw_ship(dr, cam, 125.5 + dx, 10.95 + dy, -math.pi / 2, 'DD', mix(SEA_BOT, US, up), sc=0.9)
+    # 日本艦隊
+    ox, oy, oh = route_pos(O_ROUTE, o_idx)
+    for dx, dy, k in [(0, 0, 'CV'), (0.5, -0.2, 'CV'), (-0.5, 0.1, 'CA')]:
+        draw_ship(dr, cam, ox + dx, oy + dy, oh, k, JP, sc=1.0)
+    kx, ky, kh = route_pos(K_ROUTE, k_idx)
+    ms = musashi_sink(sc, t)
+    for dx, dy, k, sk in [(0, 0, 'BB', 0), (-0.45, 0.12, 'BB', ms), (0.4, -0.1, 'CA', 0), (-0.8, -0.1, 'CA', 0), (0.15, 0.3, 'DD', 0)]:
+        draw_ship(dr, cam, kx + dx * math.cos(kh) - dy * math.sin(kh), ky + dx * math.sin(kh) + dy * math.cos(kh), kh, k, JP, sink=sk)
+    nx, ny, nh = route_pos(N_ROUTE, n_idx)
+    ns = nishimura_sink(sc, t)
+    for dx, dy, k in [(0, 0, 'BB'), (-0.5, 0.0, 'BB'), (0.45, 0.0, 'CA'), (-0.95, 0.0, 'DD')]:
+        draw_ship(dr, cam, nx + dx * math.cos(nh), ny + dx * math.sin(nh), nh, k, JP, sink=ns)
+    # ラベル
+    def tag(lon, lat, s, col, dy=-34, size=30):
+        q = cam.p(lon, lat, 0.6)
+        if q: chip(dr, (q[0], q[1] + dy), s, size, col)
+    pl0, ev0, qi0 = sc.S('plan') - 0.2, sc.S('ev'), sc.S('qi')
+    if sc.S('bg') <= t < ev0: tag(125.55, 10.55, '米第7艦隊（上陸支援）', US, 54, 28)
+    if pl0 <= t < ev0 + 1.0:
+        tag(ox, oy, '小沢艦隊（おとり）', JP, -52, 28)
+        tag(hx, hy, '米第3艦隊', US, -48, 26)
+    if pl0 <= t < sc.S('res') - 0.2: tag(kx, ky, '栗田艦隊', JP, -52, 30)
+    if pl0 <= t < qi0 and ns <= 0.1: tag(nx, ny, '西村艦隊', JP, 44, 28)
+    if ev0 <= t < qi0 and ms > 0.05: tag(kx - 0.45 * math.cos(kh), ky, '戦艦武蔵が沈没', (255, 235, 120), 56, 28)
+    if ev0 <= t < qi0 and ns > 0.1: tag(nx - 0.5, ny, '西村艦隊 壊滅', (255, 235, 120), 80, 28)
+    if sc.S('sam') <= t < sc.S('res'): tag(126.55, 11.3, '米護衛空母の部隊', US, 64, 26)
+    # 暗幕 + 数字パネル / 次回予告
+    dr2 = ImageDraw.Draw(img)
+    if t >= sc.S('res') - 0.3 and t < sc.S('next') - 0.2:
+        pass
+    img = overlays(sc, t, img, cam)
+    return img
+
+BG = None
+def make_bg():
+    g = np.zeros((H, W, 3), dtype=np.uint8)
+    for y in range(H):
+        t = y / H
+        g[y, :, :] = [int(SEA_TOP[i] * (1 - t) + SEA_BOT[i] * t) for i in range(3)]
+    return g
+
+# ---------- オーバーレイ（字幕・タイトル・数字パネル） ----------
+def line_at(sc, t):
+    for i, l in sc.lines.items():
+        if sc.S(i) - 0.05 <= t <= sc.E(i) + 0.35: return i
+    return None
+
+def subtitle_chunks(sc, i):
+    l = sc.lines[i]; disp = l['display'].replace('\n', ' ')
+    # 1行15字前後・2行まで → 30字ごとに分割（句読点優先）
+    phrases, cur = [], ''
+    for ch in disp:
+        cur += ch
+        if ch in '、。': phrases.append(cur); cur = ''
+    if cur: phrases.append(cur)
+    chunks, cur = [], ''
+    for p in phrases:
+        if cur and len(cur) + len(p) > 28: chunks.append(cur); cur = ''
+        cur += p
+    if cur: chunks.append(cur)
+    w = [len(c) for c in chunks]; tot = sum(w)
+    a, b = sc.S(i), sc.E(i) + 0.3
+    out, acc = [], 0
+    for c, ww in zip(chunks, w):
+        out.append((a + (b - a) * acc / tot, a + (b - a) * (acc + ww) / tot, c)); acc += ww
+    return out
+
+def overlays(sc, t, img, cam):
+    img = img.convert('RGBA')
+    # 上部タイトル
+    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rounded_rectangle((60, 150, W - 60, 330), 24, fill=(6, 14, 28, 200), outline=(120, 170, 210, 255), width=3)
+    d.text((W // 2, 200), '大東亜戦争 第43回', font=F(38), fill=(190, 215, 240), anchor='mm')
+    d.text((W // 2, 275), 'レイテ沖海戦', font=F(84), fill=(255, 255, 255), anchor='mm', stroke_width=2, stroke_fill=(10, 20, 40))
+    # 日付チップ
+    ch = sc.date_chip(t)
+    if ch:
+        f = F(34); bb = d.textbbox((W // 2, 385), ch, font=f, anchor='mm')
+        d.rounded_rectangle((bb[0] - 18, bb[1] - 8, bb[2] + 18, bb[3] + 8), 14, fill=(12, 24, 44, 220), outline=(255, 214, 102, 255), width=2)
+        d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
+    img = Image.alpha_composite(img, ov)
+    # 数字パネル（結果）
+    if sc.S('res') - 0.2 <= t:
+        img = result_panel(sc, t, img)
+    # 次回予告
+    if sc.S('next') - 0.2 <= t:
+        img = next_card(sc, t, img)
+    # 字幕
+    i = line_at(sc, t)
+    if i is not None:
+        for a, b, c in subtitle_chunks(sc, i):
+            if a - 0.02 <= t <= b + 0.02 or (c is subtitle_chunks(sc, i)[-1][2] and t > a):
+                img = draw_sub(img, sc.lines[i], c)
+                break
+    return img.convert('RGB')
+
+def draw_sub(img, line, s):
+    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    quote = line['voice'] == '中性'
+    rows = wrap(s, 15)[:2]
+    size = 62 if not quote else 58
+    lh = size + 16; h = lh * len(rows) + 40 + (46 if quote else 0)
+    y0 = 1500 - h // 2 + 0
+    box = (50, y0, W - 50, y0 + h)
+    if quote:
+        d.rounded_rectangle(box, 22, fill=(40, 28, 6, 225), outline=(255, 214, 102, 255), width=6)
+        d.text((W // 2, y0 + 30), line.get('speaker', ''), font=F(30), fill=(255, 214, 102), anchor='mm')
+        base = y0 + 46 + 20
+        rows = ['「' + rows[0]] + rows[1:]
+        rows[-1] = rows[-1] + '」'
+        col = (255, 240, 200)
+    else:
+        d.rounded_rectangle(box, 22, fill=(4, 10, 22, 205), outline=(110, 150, 190, 255), width=3)
+        base = y0 + 20; col = (255, 255, 255)
+    for k, r in enumerate(rows):
+        d.text((W // 2, base + lh * k + lh // 2), r, font=F(size), fill=col, anchor='mm')
+    return Image.alpha_composite(img, ov)
+
+RESULT = None
+def result_panel(sc, t, img):
+    a = sm((t - (sc.S('res') - 0.2)) / 0.8)
+    b = 1 - sm((t - (sc.S('next') - 0.3)) / 0.6)
+    k = a * b
+    if k <= 0.01: return img
+    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(215 * k)))
+    items = sc.result_items
+    cam = Cam(0, 0.6, 11.5, 36); cam.cy = H * 0.50
+    d2 = ImageDraw.Draw(ov)
+    d2.text((W // 2, 520), '日本側の沈没艦（資料により差あり）', font=F(40), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+    n = len(items)
+    for i, (nm, cnt) in enumerate(items):
+        grow = sm((t - sc.S('res') - 0.3 - 0.35 * i) / 0.9) * k
+        x = (i - (n - 1) / 2) * 1.32
+        hgt = cnt * 0.32 * grow
+        faces = box_faces(x, 0, 0, 0.82, 0.82, max(0.02, hgt), 0)
+        its = []
+        for f in faces:
+            pr = [cam.p(*q) for q in f]
+            if any(q is None for q in pr): continue
+            its.append((sum(q[2] for q in pr) / 4, [(q[0], q[1]) for q in pr], shade(f)))
+        its.sort(key=lambda z: -z[0])
+        for _, pts, sh in its:
+            c = tuple(min(255, int(JP[j] * (0.45 + 0.75 * sh))) for j in range(3)) + (int(255 * k),)
+            d2.polygon(pts, fill=c, outline=(20, 8, 8, int(255 * k)))
+        q = cam.p(x, 0, max(0.02, hgt))
+        if q: d2.text((q[0], q[1] - 34), f'{cnt}隻' if cnt else '', font=F(46), fill=(255, 226, 140, int(255 * k)), anchor='mm')
+        q0 = cam.p(x, -0.9, 0)
+        if q0: d2.text((q0[0], q0[1] + 36), nm, font=F(36), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+    return Image.alpha_composite(img, ov)
+
+def next_card(sc, t, img):
+    a = sm((t - (sc.S('next') - 0.2)) / 0.7)
+    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(225 * a)))
+    d.rounded_rectangle((90, 640, W - 90, 1060), 30, fill=(10, 22, 42, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=5)
+    d.text((W // 2, 720), '次回予告（来週金曜）', font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
+    d.text((W // 2, 830), '第44回', font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
+    d.text((W // 2, 950), sc.next_title, font=F(74), fill=(255, 255, 255, int(255 * a)), anchor='mm')
+    return Image.alpha_composite(img, ov)
+
+# ---------- メイン ----------
+def build_scenario(lines_path, timings_path):
+    meta = json.load(open(lines_path, encoding='utf-8'))
+    lines = meta['lines']; tm = json.load(open(timings_path, encoding='utf-8'))
+    sc = Scenario(lines, tm)
+    sc.roles = meta['roles']
+    sc.result_items = [tuple(x) for x in meta['result_items']]
+    sc.next_title = meta['next_title']
+    chips = meta['date_chips']      # [[line_id, text], ...]
+    def date_chip(t):
+        cur = None
+        for lid, tx in chips:
+            if t >= sc.S(lid) - 0.1: cur = tx
+        return cur
+    sc.date_chip = date_chip
+    return sc
+
+if __name__ == '__main__':
+    lines_path, timings_path, out, voice = sys.argv[1:5]
+    BG = make_bg()
+    sc = build_scenario(lines_path, timings_path)
+    opts = sys.argv[5:]
+    if opts and opts[0] == '--png':
+        for ts in opts[1].split(','):
+            render(sc, float(ts)).save(f'{out}_{float(ts):05.2f}.png')
+        sys.exit(0)
+    nfr = int(math.ceil(sc.total * FPS))
+    a, b = 0, nfr
+    if opts and opts[0] == '--frames':
+        a, b = map(int, opts[1].split(':'))
+    cmd = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
+           '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '20', out]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    for fi in range(a, b):
+        p.stdin.write(render(sc, fi / FPS).tobytes())
+    p.stdin.close(); p.wait()
