@@ -432,6 +432,8 @@ def next_card(sc, t, img):
     d.text((W // 2, 720), '次回予告（来週金曜）', font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
     d.text((W // 2, 830), '第44回', font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
     d.text((W // 2, 950), sc.next_title, font=F(74), fill=(255, 255, 255, int(255 * a)), anchor='mm')
+    if getattr(sc, 'credit', ''):
+        d.text((W // 2, 1130), sc.credit, font=F(34), fill=(200, 215, 230, int(255 * a)), anchor='mm')
     return Image.alpha_composite(img, ov)
 
 # ---------- メイン ----------
@@ -442,6 +444,7 @@ def build_scenario(lines_path, timings_path):
     sc.roles = meta['roles']
     sc.result_items = [tuple(x) for x in meta['result_items']]
     sc.next_title = meta['next_title']
+    sc.credit = meta.get('credit', '')
     chips = meta['date_chips']      # [[line_id, text], ...]
     def date_chip(t):
         cur = None
