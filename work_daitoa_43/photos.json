@@ -1,22 +1,15 @@
 {
- "_note": "写真カードの設定。line=台本の行番号、a/b=その行の長さに対する開始/終了の割合、dur=最長の表示秒数。kind=pin は地図上の場所に線でつなぐ小さなカード（follow=艦隊に付いて動く／at=[経度,緯度]の固定地点、size=S人物・M出来事の写真）。画像はすべて Wikimedia Commons でパブリックドメイン表示のもの（assets/CREDITS.md に出典・ライセンスを記録）。",
+ "_note": "写真カードの設定。line=台本の行番号、a/b=その行の長さに対する開始/終了の割合、dur=最長の表示秒数。kind=photo は画面全体に出す写真（最長3秒）、kind=pin は地図上の場所に線でつなぐ小さなカード（follow=艦隊に付いて動く／at=[経度,緯度]の固定地点、size=S人物・M出来事の写真）。画像はすべて Wikimedia Commons でパブリックドメイン表示のもの（assets/CREDITS.md に出典・ライセンスを記録）。",
  "cards": [
   {
    "img": "assets/musashi_brunei.jpg",
    "line": 1,
    "a": 0.1,
    "b": 1.5,
-   "kind": "pin",
-   "size": "M",
-   "name": "ブルネイを出撃する戦艦武蔵",
-   "color": "JP",
-   "side": "right",
+   "kind": "photo",
    "credit": "写真：米海軍歴史遺産司令部（NH 63473）／パブリックドメイン",
-   "at": [
-    114.95,
-    4.9
-   ],
-   "dur": 3.0
+   "dur": 3.0,
+   "caption": "ブルネイを出撃する戦艦武蔵（1944年10月ごろ）"
   },
   {
    "img": "assets/macarthur.jpg",
@@ -99,7 +92,7 @@
    "img": "assets/nishimura.jpg",
    "line": 5,
    "a": 0.0,
-   "b": 0.8,
+   "b": 0.45,
    "kind": "pin",
    "size": "S",
    "name": "西村祥治 中将",
@@ -113,37 +106,22 @@
   {
    "img": "assets/surigao.jpg",
    "line": 5,
-   "a": 0.5,
-   "b": 1.04,
-   "kind": "pin",
-   "size": "M",
-   "name": "砲撃する米戦艦ウェストバージニア",
-   "color": "US",
-   "side": "right",
+   "a": 0.45,
+   "b": 1.5,
+   "kind": "photo",
    "credit": "写真：米海軍（80-G-288497）／パブリックドメイン",
-   "at": [
-    125.5,
-    10.95
-   ],
-   "dur": 3.0
+   "dur": 2.8,
+   "caption": "スリガオ海峡海戦で砲撃する米戦艦ウェストバージニア"
   },
   {
    "img": "assets/samar.jpg",
    "line": 6,
    "a": 0.12,
    "b": 1.5,
-   "kind": "pin",
-   "size": "M",
-   "name": "煙幕を張る米護衛空母ガンビア・ベイと護衛艦",
-   "color": "US",
-   "side": "down",
+   "kind": "photo",
    "credit": "写真：米海軍（80-G-288144）／パブリックドメイン",
-   "at": [
-    126.55,
-    11.3
-   ],
    "dur": 3.0,
-   "gap": 125
+   "caption": "煙幕を張る米護衛空母ガンビア・ベイと護衛艦（サマール沖）"
   }
  ]
 }

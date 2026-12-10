@@ -418,8 +418,11 @@ PIN_SIZE = {'S': (150, 196), 'M': (330, 236)}      # 人物は小(S)、出来事
 
 def pin_cards(sc, t, img, cam):
     """写真を小さなカードにして、地図上の場所（艦隊に付いて動く／固定の地点）に線でつないで表示する"""
-    act = [a for a in photo_active(sc, t) if a[0].get('kind') == 'pin']
+    allc = photo_active(sc, t)
+    full_op = max([o for c_, _, o in allc if c_.get('kind') != 'pin'] or [0.0])     # 全画面の写真が出ている間は小カードを隠す
+    act = [a for a in allc if a[0].get('kind') == 'pin']
     for c, prog, op in act:
+        op = op * (1.0 - full_op)
         if op <= 0.01: continue
         if 'follow' in c: fx, fy = fleet_xy(sc, t, c['follow'])
         else: fx, fy = c['at']
