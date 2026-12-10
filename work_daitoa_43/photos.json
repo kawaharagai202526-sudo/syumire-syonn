@@ -1,139 +1,149 @@
 {
- "_note": "写真カードの表示設定。line=台本の行番号、a/b=その行の長さに対する開始/終了の割合。kind=photo/map は画面いっぱいに出す写真（dur秒で消える）、kind=pin は人物の小さな写真で follow した艦隊に付いて動く。画像はすべて Wikimedia Commons でパブリックドメイン表示のもの（assets/CREDITS.md に出典・ライセンスを記録）。",
+ "_note": "写真カードの設定。line=台本の行番号、a/b=その行の長さに対する開始/終了の割合、dur=最長の表示秒数。kind=pin は地図上の場所に線でつなぐ小さなカード（follow=艦隊に付いて動く／at=[経度,緯度]の固定地点、size=S人物・M出来事の写真）。画像はすべて Wikimedia Commons でパブリックドメイン表示のもの（assets/CREDITS.md に出典・ライセンスを記録）。",
  "cards": [
   {
    "img": "assets/musashi_brunei.jpg",
    "line": 1,
    "a": 0.1,
    "b": 1.5,
-   "dur": 2.0,
-   "kind": "photo",
-   "caption": "ブルネイを出撃する戦艦武蔵（1944年10月ごろ）",
-   "credit": "写真：米海軍歴史遺産司令部（NH 63473）／パブリックドメイン"
+   "kind": "pin",
+   "size": "M",
+   "name": "ブルネイを出撃する戦艦武蔵",
+   "color": "JP",
+   "side": "right",
+   "credit": "写真：米海軍歴史遺産司令部（NH 63473）／パブリックドメイン",
+   "at": [
+    114.95,
+    4.9
+   ],
+   "dur": 3.0
   },
   {
    "img": "assets/macarthur.jpg",
    "line": 2,
-   "a": 0.62,
+   "a": 0.58,
    "b": 1.5,
-   "dur": 2.0,
-   "kind": "photo",
-   "caption": "レイテ島に上陸するマッカーサー将軍（1944年10月）",
-   "credit": "写真：米陸軍通信隊／パブリックドメイン"
+   "kind": "pin",
+   "size": "M",
+   "name": "レイテ島に上陸するマッカーサー将軍",
+   "color": "US",
+   "side": "up",
+   "credit": "写真：米陸軍通信隊／パブリックドメイン",
+   "at": [
+    125.0,
+    11.1
+   ],
+   "dur": 3.0,
+   "dx": 70,
+   "gap": 70
   },
   {
    "img": "assets/kurita.jpg",
    "line": 3,
    "a": 0.0,
-   "b": 0.4,
+   "b": 0.58,
    "kind": "pin",
-   "follow": "kurita",
+   "size": "S",
    "name": "栗田 健男 中将",
    "color": "JP",
    "side": "up",
-   "credit": "写真：旧日本海軍（NH 63694）／パブリックドメイン"
+   "credit": "写真：旧日本海軍（NH 63694）／パブリックドメイン",
+   "follow": "kurita"
   },
   {
    "img": "assets/ozawa.jpg",
    "line": 3,
-   "a": 0.58,
-   "b": 0.82,
+   "a": 0.56,
+   "b": 0.86,
    "kind": "pin",
-   "follow": "ozawa",
+   "size": "S",
    "name": "小沢 治三郎 中将",
    "color": "JP",
    "side": "right",
    "credit": "写真：旧日本海軍／パブリックドメイン",
+   "follow": "ozawa",
    "gap": 130,
    "dy": 90
   },
   {
    "img": "assets/halsey.jpg",
    "line": 3,
-   "a": 0.8,
-   "b": 1.02,
+   "a": 0.84,
+   "b": 1.08,
    "kind": "pin",
-   "follow": "halsey",
+   "size": "S",
    "name": "ハルゼー提督",
    "color": "US",
    "side": "right",
    "credit": "写真：米海軍／パブリックドメイン",
+   "follow": "halsey",
    "gap": 95,
    "dy": 30
   },
   {
-   "img": "assets/musashi_attack.jpg",
-   "line": 4,
-   "a": 0.08,
-   "b": 1.5,
-   "dur": 1.8,
-   "kind": "photo",
-   "caption": "米機の攻撃を受ける武蔵（シブヤン海、10月24日）",
-   "credit": "写真：米海軍（80-G-281764）／パブリックドメイン"
-  },
-  {
    "img": "assets/musashi_sink.jpg",
    "line": 4,
-   "a": 0.55,
+   "a": 0.1,
    "b": 1.5,
-   "dur": 1.8,
-   "kind": "photo",
-   "caption": "艦首から沈み込む武蔵（10月24日）",
-   "credit": "写真：米海軍歴史遺産司令部（NH 63434）／パブリックドメイン"
+   "kind": "pin",
+   "size": "M",
+   "name": "沈みゆく戦艦武蔵（10月24日）",
+   "color": "JP",
+   "side": "up",
+   "credit": "写真：米海軍歴史遺産司令部（NH 63434）／パブリックドメイン",
+   "follow": "musashi",
+   "dur": 3.0,
+   "gap": 110
   },
   {
    "img": "assets/nishimura.jpg",
    "line": 5,
    "a": 0.0,
-   "b": 0.55,
+   "b": 0.8,
    "kind": "pin",
-   "follow": "nishimura",
+   "size": "S",
    "name": "西村 祥治 中将",
    "color": "JP",
    "side": "left",
    "credit": "写真：旧日本海軍（NH 63424）／パブリックドメイン",
+   "follow": "nishimura",
    "gap": 80,
-   "dy": -30
+   "dy": -95
   },
   {
    "img": "assets/surigao.jpg",
    "line": 5,
-   "a": 0.6,
-   "b": 1.5,
-   "dur": 1.8,
-   "kind": "photo",
-   "caption": "スリガオ海峡海戦で砲撃する米戦艦ウェストバージニア",
-   "credit": "写真：米海軍（80-G-288497）／パブリックドメイン"
+   "a": 0.5,
+   "b": 1.04,
+   "kind": "pin",
+   "size": "M",
+   "name": "砲撃する米戦艦ウェストバージニア",
+   "color": "US",
+   "side": "right",
+   "credit": "写真：米海軍（80-G-288497）／パブリックドメイン",
+   "at": [
+    125.5,
+    10.95
+   ],
+   "dur": 3.0
   },
   {
    "img": "assets/samar.jpg",
    "line": 6,
-   "a": 0.22,
+   "a": 0.12,
    "b": 1.5,
-   "dur": 1.8,
-   "kind": "photo",
-   "caption": "煙幕を張る護衛空母ガンビア・ベイと護衛艦（サマール沖）",
-   "credit": "写真：米海軍（80-G-288144）／パブリックドメイン"
-  },
-  {
-   "img": "assets/samar2.jpg",
-   "line": 6,
-   "a": 0.47,
-   "b": 1.5,
-   "dur": 1.8,
-   "kind": "photo",
-   "caption": "日本艦隊の砲撃に挟まれるガンビア・ベイ（サマール沖）",
-   "credit": "写真：米海軍／パブリックドメイン"
-  },
-  {
-   "img": "assets/map.jpg",
-   "line": 6,
-   "a": 0.76,
-   "b": 1.5,
-   "dur": 2.0,
-   "kind": "map",
-   "caption": "資料：レイテ湾海戦の戦況図（英語表記）",
-   "credit": "作成：米陸軍／パブリックドメイン"
+   "kind": "pin",
+   "size": "M",
+   "name": "煙幕を張るガンビア・ベイと護衛艦",
+   "color": "US",
+   "side": "down",
+   "credit": "写真：米海軍（80-G-288144）／パブリックドメイン",
+   "at": [
+    126.55,
+    11.3
+   ],
+   "dur": 3.0,
+   "gap": 125
   }
  ]
 }

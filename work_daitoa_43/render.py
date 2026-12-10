@@ -402,36 +402,44 @@ def photo_cards(sc, t, img):
     return img
 
 def fleet_xy(sc, t, key):
-    """艦隊の現在位置（経度, 緯度）"""
+    """艦隊の現在位置（経度, 緯度）。'musashi' は栗田艦隊の中の武蔵の位置"""
     k_idx, n_idx, o_idx, h_idx = fleets(sc, t)
+    if key == 'musashi':
+        kx, ky, kh = route_pos(K_ROUTE, k_idx)
+        return kx - 0.45 * math.cos(kh) - 0.12 * math.sin(kh), ky - 0.45 * math.sin(kh) + 0.12 * math.cos(kh)
     r = {'kurita': (K_ROUTE, k_idx), 'nishimura': (N_ROUTE, n_idx), 'ozawa': (O_ROUTE, o_idx), 'halsey': (HAL_ROUTE, h_idx)}[key]
     x, y, _ = route_pos(*r)
     return x, y
 
+PIN_SIZE = {'S': (150, 196), 'M': (330, 236)}      # 人物は小(S)、出来事の写真は中(M)
+
 def pin_cards(sc, t, img, cam):
-    """人物写真を小さくして、該当する艦隊の近くに表示する（艦隊と一緒に動く）"""
+    """写真を小さなカードにして、地図上の場所（艦隊に付いて動く／固定の地点）に線でつないで表示する"""
     act = [a for a in photo_active(sc, t) if a[0].get('kind') == 'pin']
     for c, prog, op in act:
         if op <= 0.01: continue
-        fx, fy = fleet_xy(sc, t, c['follow'])
+        if 'follow' in c: fx, fy = fleet_xy(sc, t, c['follow'])
+        else: fx, fy = c['at']
         q = cam.p(fx, fy, 0.3)
         if not q: continue
         src = load_photo(c['img']); sw, sh = src.size
-        f = min(150 / sw, 196 / sh); dw, dh = int(sw * f), int(sh * f)
+        mw, mh = PIN_SIZE[c.get('size', 'S')]
+        f = min(mw / sw, mh / sh); dw, dh = int(sw * f), int(sh * f)
         pic = src.resize((dw, dh), Image.LANCZOS)
-        nm = c['name']; fnt = F(24)
-        tw = int(ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(nm, font=fnt))
-        cw = max(dw, tw) + 24; ch = dh + 12 + 40 + 6
+        rows = c['name'].split('\n'); fs = 24 if c.get('size', 'S') == 'S' else 22; fnt = F(fs)
+        mdr = ImageDraw.Draw(Image.new('RGB', (4, 4)))
+        tw = int(max(mdr.textlength(r, font=fnt) for r in rows))
+        cw = max(dw, tw) + 24; ch = dh + 12 + 34 * len(rows) + 14
         col = JP if c.get('color', 'JP') == 'JP' else US
         side = c.get('side', 'up'); slide = int((1 - op) * 16)
-        if side in ('left', 'right'):                                  # 艦隊の横に置く
+        if side in ('left', 'right'):                                  # 場所の横に置く
             gap = c.get('gap', 46)
             cx = q[0] + (-(cw // 2 + gap) if side == 'left' else (cw // 2 + gap))
             cx = max(cw // 2 + 16, min(W - cw // 2 - 16, cx))
             y0 = int(q[1] - ch // 2 - 24 + c.get('dy', 0) + slide); y1 = y0 + ch
             ex, ey = (cx + cw // 2, y0 + ch // 2) if side == 'left' else (cx - cw // 2, y0 + ch // 2)
         else:
-            cx = max(cw // 2 + 16, min(W - cw // 2 - 16, q[0]))
+            cx = max(cw // 2 + 16, min(W - cw // 2 - 16, q[0] + c.get('dx', 0)))
             if side == 'up':
                 by = q[1] - c.get('gap', 96) + slide; y0 = int(by - ch); y1 = int(by)
             else:
@@ -439,13 +447,14 @@ def pin_cards(sc, t, img, cam):
             ex, ey = cx, (y1 if side == 'up' else y0)
         x0 = int(cx - cw // 2)
         ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-        d.line([(q[0], q[1] - 6), (ex, ey)], fill=col + (255,), width=4)   # 艦隊とカードを結ぶ線
-        d.ellipse((q[0] - 8, q[1] - 14, q[0] + 8, q[1] + 2), fill=col + (255,), outline=(255, 255, 255, 255), width=2)
+        d.line([(q[0], q[1] - 6), (ex, ey)], fill=col + (255,), width=4)   # 場所とカードを結ぶ線
+        d.ellipse((q[0] - 9, q[1] - 15, q[0] + 9, q[1] + 3), fill=col + (255,), outline=(255, 255, 255, 255), width=2)
         d.rounded_rectangle((x0 + 5, y0 + 6, x0 + cw + 5, y1 + 6), 12, fill=(0, 0, 0, 120))
         d.rounded_rectangle((x0, y0, x0 + cw, y1), 12, fill=(244, 240, 230, 255), outline=col + (255,), width=5)
         ov.paste(pic, (int(cx - dw // 2), y0 + 12))
         d = ImageDraw.Draw(ov)
-        d.text((cx, y0 + 12 + dh + 26), nm, font=fnt, fill=(24, 22, 18, 255), anchor='mm')
+        for i, r in enumerate(rows):
+            d.text((cx, y0 + 12 + dh + 26 + 34 * i), r, font=fnt, fill=(24, 22, 18, 255), anchor='mm')
         if op < 1: ov.putalpha(ov.getchannel('A').point(lambda v: int(v * op)))
         img = Image.alpha_composite(img, ov)
     return img
