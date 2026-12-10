@@ -29,6 +29,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.chart import PieChart, Reference
+from openpyxl.chart.label import DataLabelList
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.utils.indexed_list import IndexedList
@@ -38,6 +40,7 @@ EXAM = "第146回（令和8年10月）情報処理技能検定試験（表計算
 XLSX_NAMES = {
     "data": "第146回_表計算準1級_解答書式.xlsx",
     "blank": "第146回_表計算準1級_解答書式_見出しのみ.xlsx",
+    "answer": "第146回_表計算準1級_模範解答.xlsx",
 }
 
 # ---------------------------------------------------------------- 問題のデータ
@@ -239,6 +242,12 @@ def build_sheet(mode: str) -> Sheet:
     if ans:
         s.set("AD2", avg, "int")
         s.set("AD3", heat_sum, "int")
+        # データベース関数の検索条件（模範解答と同じ位置）
+        s.set("AD5", "利用料金", "head")
+        s.set("AD6", "<=40000", "text")
+        s.set("AD7", "割引額", "head")
+        s.set("AD8", ">=1900", "text")
+        s.box("AD5:AD8")
     s.box("AC2:AD3")
     return s
 
@@ -258,7 +267,20 @@ XL_FORMAT = {"int": "#,##0", "pct": "0.0%"}
 
 
 # ---------------------------------------------------------------- xlsx
-def to_xlsx(sheet: Sheet) -> bytes:
+def add_pie_chart(ws):
+    """処理条件14：出力形式2の請求金額を会員名別の円グラフに（タイトル・凡例・％表示）。"""
+    pie = PieChart()
+    pie.title = "請求金額の構成比"
+    pie.add_data(Reference(ws, min_col=23, min_row=2, max_row=10), titles_from_data=True)  # W2:W10
+    pie.set_categories(Reference(ws, min_col=16, min_row=3, max_row=10))  # P3:P10 会員名
+    pie.dataLabels = DataLabelList(numFmt="0.0%", showPercent=True, showVal=False, showCatName=False,
+                                   showSerName=False, showLegendKey=False)
+    pie.legend.position = "r"
+    pie.width, pie.height = 14, 9
+    ws.add_chart(pie, "AF2")
+
+
+def to_xlsx(sheet: Sheet, chart: bool = False) -> bytes:
     wb = Workbook()
     font = Font(name="游ゴシック", size=11, family=3, charset=128)
     wb._fonts = IndexedList([font])  # ブックの既定フォント（標準スタイル）を游ゴシックにする
@@ -280,6 +302,8 @@ def to_xlsx(sheet: Sheet) -> bytes:
     for letter, w in WIDTHS.items():
         ws.column_dimensions[letter].width = w
     ws.page_setup.orientation = "landscape"
+    if chart:
+        add_pie_chart(ws)
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -350,6 +374,7 @@ PASTE_BORDER = {"thin": "1px solid #000000", "medium": "2px solid #000000"}
 PASTE_NAMES = {
     "data": ("貼り付け用_入力データ入り.html", "貼り付け用_入力データ入り.txt"),
     "blank": ("貼り付け用_見出しのみ.html", "貼り付け用_見出しのみ.txt"),
+    "answer": ("貼り付け用_模範解答.html", "貼り付け用_模範解答.txt"),
 }
 
 
@@ -420,7 +445,7 @@ def build_page(sheets: dict, xlsx: dict) -> str:
             "xlsx": base64.b64encode(xlsx[mode]).decode(),
             "filename": XLSX_NAMES[mode],
         }
-        for mode in ("data", "blank")
+        for mode in ("data", "blank", "answer")
     }
     t1, t2, avg, heat_sum = compute_answers()
     total = sum(r["bill"] for r in t2)
@@ -442,7 +467,7 @@ def build_page(sheets: dict, xlsx: dict) -> str:
 
 def main():
     sheets = {m: build_sheet(m) for m in ("data", "blank", "answer")}
-    xlsx = {m: to_xlsx(sheets[m]) for m in ("data", "blank")}
+    xlsx = {m: to_xlsx(sheets[m], chart=(m == "answer")) for m in ("data", "blank", "answer")}
     for mode, name in XLSX_NAMES.items():
         (HERE / name).write_bytes(xlsx[mode])
     (HERE / "index.html").write_text(build_page(sheets, xlsx), encoding="utf-8")

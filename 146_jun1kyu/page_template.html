@@ -56,9 +56,10 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
   button:hover { filter: brightness(.96); }
   button:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
-  #status { min-height: 1.7em; margin: 12px 0 0; font-weight: 600; }
-  #status.ok { color: var(--accent); }
-  #status.ng { color: #cf222e; }
+  .status { min-height: 1.7em; margin: 12px 0 0; font-weight: 600; }
+  .status.ok { color: var(--accent); }
+  .status.ng { color: #cf222e; }
+  .hint { margin: 0 0 14px; color: var(--sub); font-size: 14px; }
   ol { margin: 0; padding-left: 1.4em; }
   ol li { margin: 2px 0; }
   kbd {
@@ -111,7 +112,7 @@
       <button type="button" class="primary" id="copy">表をコピー</button>
       <button type="button" id="download">Excel ファイル（.xlsx）をダウンロード</button>
     </div>
-    <p id="status" role="status" aria-live="polite"></p>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
     <ol>
       <li>「表をコピー」を押す</li>
       <li>Excel で新しいブックを開き、<strong>A1</strong> をクリック</li>
@@ -146,6 +147,12 @@
   <section class="card">
     <details>
       <summary>答え合わせ（模範解答の値）</summary>
+      <div class="actions">
+        <button type="button" class="primary" id="copy-answer">模範解答をコピー</button>
+        <button type="button" id="download-answer">模範解答の .xlsx をダウンロード（円グラフつき）</button>
+      </div>
+      <p id="status-answer" class="status" role="status" aria-live="polite"></p>
+      <p class="hint">貼り付け方は上と同じです（Excel の A1 に貼り付け）。計算結果は数式ではなく値で入ります。出力形式３の検索条件（AD5:AD8）も入ります。円グラフは貼り付けでは入らないので、.xlsx を使ってください。</p>
       <div class="scroll">{{PREVIEW_ANSWER}}</div>
       <div class="cols">
         <div>
@@ -173,6 +180,7 @@
 (() => {
   const PAYLOAD = JSON.parse(document.getElementById("payload").textContent);
   const status = document.getElementById("status");
+  const statusAnswer = document.getElementById("status-answer");
   let mode = "data";
 
   document.querySelectorAll('input[name="mode"]').forEach((r) => {
@@ -180,13 +188,13 @@
       mode = r.value;
       document.getElementById("preview-data").hidden = mode !== "data";
       document.getElementById("preview-blank").hidden = mode !== "blank";
-      say("", "");
+      say(status, "", "");
     });
   });
 
-  function say(text, cls) {
-    status.textContent = text;
-    status.className = cls;
+  function say(el, text, cls) {
+    el.textContent = text;
+    el.className = "status " + cls;
   }
 
   // copy イベントで HTML と TSV を直接書き込む（ブラウザの HTML 整形を通さないので Excel 用の書式が残る）
@@ -225,21 +233,21 @@
     return false;
   }
 
-  document.getElementById("copy").addEventListener("click", async () => {
-    const { html, tsv } = PAYLOAD[mode];
+  async function copy(m, el) {
+    const { html, tsv } = PAYLOAD[m];
     let ok = copyWithEvent(html, tsv);
     if (!ok) {
       try { ok = await copyWithApi(html, tsv); } catch (_) { ok = false; }
     }
     if (ok) {
-      say("コピーしました。Excel の A1 をクリックして貼り付けてください。", "ok");
+      say(el, "コピーしました。Excel の A1 をクリックして貼り付けてください。", "ok");
     } else {
-      say("コピーできませんでした。.xlsx をダウンロードして使ってください。", "ng");
+      say(el, "コピーできませんでした。.xlsx をダウンロードして使ってください。", "ng");
     }
-  });
+  }
 
-  document.getElementById("download").addEventListener("click", () => {
-    const { xlsx, filename } = PAYLOAD[mode];
+  function download(m, el) {
+    const { xlsx, filename } = PAYLOAD[m];
     const bin = atob(xlsx);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -251,8 +259,13 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    say("ダウンロードしました：" + filename, "ok");
-  });
+    say(el, "ダウンロードしました：" + filename, "ok");
+  }
+
+  document.getElementById("copy").addEventListener("click", () => copy(mode, status));
+  document.getElementById("download").addEventListener("click", () => download(mode, status));
+  document.getElementById("copy-answer").addEventListener("click", () => copy("answer", statusAnswer));
+  document.getElementById("download-answer").addEventListener("click", () => download("answer", statusAnswer));
 })();
 </script>
 </body>
