@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>表計算 準1級 解答書式｜第146回</title>
+<style>
+  :root {
+    --ink: #1f2328;
+    --sub: #59636e;
+    --line: #d8dee4;
+    --bg: #f6f8fa;
+    --accent: #1a7f4b;
+    --accent-ink: #ffffff;
+    --accent-soft: #e6f4ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.7;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 48px; }
+  header p { margin: 0; color: var(--sub); font-size: 14px; }
+  h1 { margin: 2px 0 20px; font-size: 26px; letter-spacing: .02em; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 20px;
+  }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg label { padding: 8px 16px; cursor: pointer; font-size: 15px; border-left: 1px solid var(--line); }
+  .seg label:first-of-type { border-left: 0; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg input:checked + span { color: var(--accent); font-weight: 700; }
+  .seg label:has(input:checked) { background: var(--accent-soft); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 16px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  button:hover { filter: brightness(.96); }
+  button:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
+  #status { min-height: 1.7em; margin: 12px 0 0; font-weight: 600; }
+  #status.ok { color: var(--accent); }
+  #status.ng { color: #cf222e; }
+  ol { margin: 0; padding-left: 1.4em; }
+  ol li { margin: 2px 0; }
+  kbd {
+    font-family: inherit; font-size: .9em;
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px;
+    padding: 0 5px; background: var(--bg);
+  }
+  .notes { margin: 12px 0 0; padding-left: 1.2em; color: var(--sub); font-size: 14px; }
+  .scroll { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .grid { border-collapse: collapse; table-layout: fixed; font-size: 13px; width: max-content; }
+  .grid td {
+    height: 24px; padding: 0 4px; white-space: nowrap; overflow: hidden;
+    border: 1px dotted #ccd2d8;
+  }
+  .grid th {
+    background: #eef1f4; color: var(--sub); font-weight: 400; font-size: 12px;
+    border: 1px solid #d0d7de; position: sticky; top: 0; z-index: 1;
+  }
+  .grid th.rh { left: 0; z-index: 2; width: 36px; }
+  .grid th.corner { left: 0; z-index: 3; }
+  .grid col.rh { width: 36px; }
+  .where { border-collapse: collapse; font-size: 14px; }
+  .where th, .where td { border-bottom: 1px solid var(--line); padding: 4px 16px 4px 0; text-align: left; }
+  .where td.r, .small td.r { text-align: right; }
+  details summary { cursor: pointer; font-weight: 700; font-size: 17px; }
+  details[open] summary { margin-bottom: 12px; }
+  .small { border-collapse: collapse; font-size: 14px; margin-top: 4px; }
+  .small td { border: 1px solid var(--line); padding: 2px 10px; }
+  .cols { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 16px; }
+  footer { color: var(--sub); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p>{{EXAM}}</p>
+    <h1>表計算 準1級　解答書式</h1>
+  </header>
+
+  <section class="card" aria-labelledby="h-copy">
+    <h2 id="h-copy">Excel に貼り付ける</h2>
+    <fieldset>
+      <legend>入れる内容</legend>
+      <div class="seg">
+        <label><input type="radio" name="mode" value="data" checked><span>入力データ入り</span></label>
+        <label><input type="radio" name="mode" value="blank"><span>見出しと罫線だけ</span></label>
+      </div>
+    </fieldset>
+    <div class="actions">
+      <button type="button" class="primary" id="copy">表をコピー</button>
+      <button type="button" id="download">Excel ファイル（.xlsx）をダウンロード</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <ol>
+      <li>「表をコピー」を押す</li>
+      <li>Excel で新しいブックを開き、<strong>A1</strong> をクリック</li>
+      <li><kbd>Ctrl</kbd> + <kbd>V</kbd>（Mac は <kbd>⌘</kbd> + <kbd>V</kbd>）で貼り付け</li>
+    </ol>
+    <ul class="notes">
+      <li>罫線（外枠は太線）・桁区切り・％表示・表題の中央揃えも一緒に入ります。</li>
+      <li>列幅は貼り付けでは変わりません。列幅もそろえたいときは .xlsx をダウンロードしてください。</li>
+      <li>計算する欄（貸室名・基本単価・基本料金・超過料金・利用料金、会員別請求金額一覧表の会員名〜評価）と合計は空欄です。</li>
+      <li>会員別請求金額一覧表の番号・ＯＰは問題と同じ順に入っています。割引額の多い順への並べ替えは自分で行います。</li>
+      <li>割引率表の番号は、表検索で使えるよう 100・200・300 の数値で入れています（模範解答と同じ）。</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-preview">
+    <h2 id="h-preview">プレビュー（A1 に貼り付けたときの配置）</h2>
+    <div class="scroll" id="preview-data">{{PREVIEW_DATA}}</div>
+    <div class="scroll" id="preview-blank" hidden>{{PREVIEW_BLANK}}</div>
+    <table class="where" style="margin-top:14px">
+      <thead><tr><th>表</th><th>セル範囲</th></tr></thead>
+      <tbody>
+        <tr><td>＜出力形式１＞ 貸室料金計算表</td><td>A1:I12</td></tr>
+        <tr><td>＜貸室テーブル＞</td><td>K2:M7</td></tr>
+        <tr><td>＜出力形式２＞ 会員別請求金額一覧表</td><td>O1:X12</td></tr>
+        <tr><td>＜ＯＰ率テーブル＞</td><td>Z2:AA7</td></tr>
+        <tr><td>＜割引率表＞</td><td>Z9:AA13</td></tr>
+        <tr><td>＜出力形式３＞</td><td>AC2:AD3</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>答え合わせ（模範解答の値）</summary>
+      <div class="scroll">{{PREVIEW_ANSWER}}</div>
+      <div class="cols">
+        <div>
+          <strong>＜出力形式３＞</strong>
+          <table class="small">
+            <tr><td>利用料金が40,000円以下の請求金額の平均</td><td class="r">{{ANS_AVG}}</td></tr>
+            <tr><td>割引額が1,900円以上の光熱費の合計</td><td class="r">{{ANS_HEAT}}</td></tr>
+          </table>
+        </div>
+        <div>
+          <strong>円グラフ「請求金額の構成比」</strong>
+          <table class="small">{{PIE_ROWS}}</table>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <p>日本情報処理検定協会「{{EXAM}}」の問題・模範解答をもとに作成しました。過去問題は協会の承諾なしに私的利用の範囲を超えて使えません。</p>
+  </footer>
+</main>
+
+<script type="application/json" id="payload">{{PAYLOAD}}</script>
+<script>
+(() => {
+  const PAYLOAD = JSON.parse(document.getElementById("payload").textContent);
+  const status = document.getElementById("status");
+  let mode = "data";
+
+  document.querySelectorAll('input[name="mode"]').forEach((r) => {
+    r.addEventListener("change", () => {
+      mode = r.value;
+      document.getElementById("preview-data").hidden = mode !== "data";
+      document.getElementById("preview-blank").hidden = mode !== "blank";
+      say("", "");
+    });
+  });
+
+  function say(text, cls) {
+    status.textContent = text;
+    status.className = cls;
+  }
+
+  // copy イベントで HTML と TSV を直接書き込む（ブラウザの HTML 整形を通さないので Excel 用の書式が残る）
+  function copyWithEvent(html, tsv) {
+    let done = false;
+    const onCopy = (e) => {
+      e.clipboardData.setData("text/html", html);
+      e.clipboardData.setData("text/plain", tsv);
+      e.preventDefault();
+      done = true;
+    };
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector("h1"));  // 選択範囲がないとコピーが動かないブラウザ向け
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.addEventListener("copy", onCopy);
+    try { document.execCommand("copy"); } catch (_) { /* 次の方法へ */ }
+    document.removeEventListener("copy", onCopy);
+    sel.removeAllRanges();
+    return done;
+  }
+
+  async function copyWithApi(html, tsv) {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([tsv], { type: "text/plain" }),
+      })]);
+      return true;
+    }
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(tsv);
+      return true;
+    }
+    return false;
+  }
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    const { html, tsv } = PAYLOAD[mode];
+    let ok = copyWithEvent(html, tsv);
+    if (!ok) {
+      try { ok = await copyWithApi(html, tsv); } catch (_) { ok = false; }
+    }
+    if (ok) {
+      say("コピーしました。Excel の A1 をクリックして貼り付けてください。", "ok");
+    } else {
+      say("コピーできませんでした。.xlsx をダウンロードして使ってください。", "ng");
+    }
+  });
+
+  document.getElementById("download").addEventListener("click", () => {
+    const { xlsx, filename } = PAYLOAD[mode];
+    const bin = atob(xlsx);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    say("ダウンロードしました：" + filename, "ok");
+  });
+})();
+</script>
+</body>
+</html>
