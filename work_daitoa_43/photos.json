@@ -1,0 +1,36 @@
+{
+ "_note": "写真カードの表示設定。line=台本の行番号、a/b=その行の長さに対する開始/終了の割合（1を超えると次の行へ延長）。画像はすべて Wikimedia Commons でパブリックドメイン表示のもの（assets/CREDITS.md に出典・ライセンスを記録）。",
+ "cards": [
+  {"img": "assets/musashi_brunei.jpg", "line": 1, "a": 0.08, "b": 1.0, "kind": "photo",
+   "caption": "ブルネイを出撃する戦艦武蔵（1944年10月ごろ）", "credit": "写真：米海軍歴史遺産司令部（NH 63473）／パブリックドメイン"},
+
+  {"img": "assets/macarthur.jpg", "line": 2, "a": 0.55, "b": 1.0, "kind": "photo",
+   "caption": "レイテ島に上陸するマッカーサー将軍（1944年10月）", "credit": "写真：米陸軍通信隊／パブリックドメイン"},
+
+  {"img": "assets/kurita.jpg", "line": 3, "a": 0.08, "b": 0.36, "kind": "portrait",
+   "caption": "栗田健男 中将（栗田艦隊の指揮官）", "credit": "写真：旧日本海軍（NH 63694）／パブリックドメイン"},
+  {"img": "assets/ozawa.jpg", "line": 3, "a": 0.60, "b": 0.80, "kind": "portrait",
+   "caption": "小沢治三郎 中将（小沢艦隊の指揮官）", "credit": "写真：旧日本海軍／パブリックドメイン"},
+  {"img": "assets/halsey.jpg", "line": 3, "a": 0.82, "b": 1.0, "kind": "portrait",
+   "caption": "ハルゼー提督（米第3艦隊司令長官）", "credit": "写真：米海軍／パブリックドメイン"},
+
+  {"img": "assets/musashi_attack.jpg", "line": 4, "a": 0.06, "b": 0.52, "kind": "photo",
+   "caption": "米機の攻撃を受ける武蔵（シブヤン海、10月24日）", "credit": "写真：米海軍（80-G-281764）／パブリックドメイン"},
+  {"img": "assets/musashi_sink.jpg", "line": 4, "a": 0.52, "b": 1.0, "kind": "photo",
+   "caption": "艦首から沈み込む武蔵（10月24日）", "credit": "写真：米海軍歴史遺産司令部（NH 63434）／パブリックドメイン"},
+
+  {"img": "assets/nishimura.jpg", "line": 5, "a": 0.0, "b": 0.36, "kind": "portrait",
+   "caption": "西村祥治 中将（西村艦隊の指揮官）", "credit": "写真：旧日本海軍（NH 63424）／パブリックドメイン"},
+  {"img": "assets/surigao.jpg", "line": 5, "a": 0.36, "b": 1.0, "kind": "photo",
+   "caption": "スリガオ海峡海戦で砲撃する米戦艦ウェストバージニア", "credit": "写真：米海軍（80-G-288497）／パブリックドメイン"},
+
+  {"img": "assets/kinkaid.jpg", "line": 6, "a": 0.02, "b": 0.22, "kind": "portrait",
+   "caption": "キンケイド中将（米第7艦隊司令長官）", "credit": "写真：米海軍（NH 84675）／パブリックドメイン"},
+  {"img": "assets/samar.jpg", "line": 6, "a": 0.22, "b": 0.50, "kind": "photo",
+   "caption": "煙幕を張る護衛空母ガンビア・ベイと護衛艦（サマール沖）", "credit": "写真：米海軍（80-G-288144）／パブリックドメイン"},
+  {"img": "assets/samar2.jpg", "line": 6, "a": 0.50, "b": 0.74, "kind": "photo",
+   "caption": "日本艦隊の砲撃に挟まれるガンビア・ベイ（サマール沖）", "credit": "写真：米海軍／パブリックドメイン"},
+  {"img": "assets/map.jpg", "line": 6, "a": 0.76, "b": 1.42, "kind": "map",
+   "caption": "資料：レイテ湾海戦の戦況図（英語表記）", "credit": "作成：米陸軍／パブリックドメイン"}
+ ]
+}

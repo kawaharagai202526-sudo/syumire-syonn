@@ -340,6 +340,66 @@ def subtitle_chunks(sc, i):
         out.append((a + (b - a) * acc / tot, a + (b - a) * (acc + ww) / tot, c)); acc += ww
     return out
 
+# ---------- 写真カード（パブリックドメイン画像のみ。出典・ライセンスは photos.json / credits に記録） ----------
+_pc = {}
+def load_photo(path):
+    if path not in _pc:
+        _pc[path] = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), path)).convert('RGB')
+    return _pc[path]
+
+def photo_active(sc, t):
+    """いま表示すべき写真カード [(card, 進行0..1, 不透明度0..1)]"""
+    out = []
+    for c in getattr(sc, 'cards', []):
+        t0 = sc.S(c['line']) + c['a'] * (sc.E(c['line']) - sc.S(c['line']))
+        t1 = sc.S(c['line']) + c['b'] * (sc.E(c['line']) - sc.S(c['line']))
+        if t0 - 0.05 <= t <= t1 + 0.4:
+            fin = sm((t - t0) / 0.35); fout = 1 - sm((t - t1) / 0.35)
+            out.append((c, max(0.0, min(1.0, (t - t0) / max(1e-6, t1 - t0))), max(0.0, min(fin, fout))))
+    return out
+
+def photo_cards(sc, t, img):
+    act = photo_active(sc, t)
+    if not act: return img
+    a_max = max(o for _, _, o in act)
+    ramp = np.zeros(H, dtype=np.float32)                              # 地図を少し暗くして写真を見やすくする（上下は滑らかに消す）
+    ramp[430:1370] = 1.0
+    ramp[370:430] = np.linspace(0, 1, 60); ramp[1370:1430] = np.linspace(1, 0, 60)
+    al = (ramp * 105 * a_max).astype(np.uint8)[:, None].repeat(W, axis=1)
+    dim = Image.new('RGBA', (W, H), (4, 8, 18, 0)); dim.putalpha(Image.fromarray(al, 'L'))
+    img = Image.alpha_composite(img, dim)
+    for c, prog, op in act:
+        if op <= 0.01: continue
+        src = load_photo(c['img'])
+        sw, sh = src.size
+        kind = c.get('kind', 'photo')
+        maxw, maxh = {'photo': (940, 600), 'portrait': (470, 640), 'map': (520, 720)}[kind]
+        sc_f = min(maxw / sw, maxh / sh); dw, dh = int(sw * sc_f), int(sh * sc_f)
+        zoom = 1.0 + 0.06 * prog                                   # ゆっくり寄る（ケン・バーンズ効果）
+        cw, ch = int(sw / zoom), int(sh / zoom)
+        cx0 = (sw - cw) // 2; cy0 = int((sh - ch) * 0.45)
+        pic = src.crop((cx0, cy0, cx0 + cw, cy0 + ch)).resize((dw, dh), Image.LANCZOS)
+        cap_h = 104
+        mx = W - 60                                                # 枠の最大幅
+        fs = 34
+        while fs > 24 and ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['caption'], font=F(fs)) > mx - 56: fs -= 2
+        cw_ = ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['caption'], font=F(fs))
+        cr_ = ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['credit'], font=F(22))
+        bw = int(min(mx, max(dw + 24, 620, cw_ + 56, cr_ + 56)))
+        total_h = dh + cap_h + 24
+        x0 = (W - bw) // 2; y0 = int(870 - total_h / 2 + (1 - op) * 24)
+        ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+        d.rounded_rectangle((x0 + 8, y0 + 10, x0 + bw + 8, y0 + total_h + 10), 18, fill=(0, 0, 0, 120))   # 影
+        d.rounded_rectangle((x0, y0, x0 + bw, y0 + total_h), 18, fill=(244, 240, 230, 255))
+        ov.paste(pic, ((W - dw) // 2, y0 + 12))
+        d = ImageDraw.Draw(ov)
+        d.rectangle(((W - dw) // 2 - 1, y0 + 11, (W + dw) // 2, y0 + 12 + dh), outline=(60, 56, 48, 255), width=2)
+        d.text((W // 2, y0 + 12 + dh + 36), c['caption'], font=F(fs), fill=(24, 22, 18, 255), anchor='mm')
+        d.text((W // 2, y0 + 12 + dh + 80), c['credit'], font=F(22), fill=(96, 90, 80, 255), anchor='mm')
+        if op < 1: ov.putalpha(ov.getchannel('A').point(lambda v: int(v * op)))
+        img = Image.alpha_composite(img, ov)
+    return img
+
 def overlays(sc, t, img, cam):
     img = img.convert('RGBA')
     # 上部タイトル
@@ -354,6 +414,7 @@ def overlays(sc, t, img, cam):
         d.rounded_rectangle((bb[0] - 18, bb[1] - 8, bb[2] + 18, bb[3] + 8), 14, fill=(12, 24, 44, 220), outline=(255, 214, 102, 255), width=2)
         d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
     img = Image.alpha_composite(img, ov)
+    img = photo_cards(sc, t, img)        # 写真カード（字幕・結果パネルより下の層）
     # 数字パネル（結果）
     if sc.S('res') - 0.2 <= t:
         img = result_panel(sc, t, img)
@@ -434,6 +495,8 @@ def next_card(sc, t, img):
     d.text((W // 2, 950), sc.next_title, font=F(74), fill=(255, 255, 255, int(255 * a)), anchor='mm')
     if getattr(sc, 'credit', ''):
         d.text((W // 2, 1130), sc.credit, font=F(34), fill=(200, 215, 230, int(255 * a)), anchor='mm')
+    if getattr(sc, 'credit2', '') and sc.cards:
+        d.text((W // 2, 1190), sc.credit2, font=F(28), fill=(200, 215, 230, int(255 * a)), anchor='mm')
     return Image.alpha_composite(img, ov)
 
 # ---------- メイン ----------
@@ -445,6 +508,17 @@ def build_scenario(lines_path, timings_path):
     sc.result_items = [tuple(x) for x in meta['result_items']]
     sc.next_title = meta['next_title']
     sc.credit = meta.get('credit', '')
+    sc.credit2 = meta.get('credit2', '')
+    pj = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'photos.json')
+    sc.cards = json.load(open(pj, encoding='utf-8'))['cards'] if os.path.exists(pj) and os.environ.get('NO_PHOTOS') != '1' else []
+    base = os.path.dirname(os.path.abspath(__file__))
+    miss = [c['img'] for c in sc.cards if not os.path.exists(os.path.join(base, c['img']))]
+    if miss:
+        if os.environ.get('ALLOW_MISSING') == '1':
+            sys.stderr.write('WARN: 画像なし→スキップ: %s\n' % miss)
+            sc.cards = [c for c in sc.cards if c['img'] not in miss]
+        else:
+            raise SystemExit('画像が見つかりません: %s' % miss)
     chips = meta['date_chips']      # [[line_id, text], ...]
     def date_chip(t):
         cur = None
