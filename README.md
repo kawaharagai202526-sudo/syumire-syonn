@@ -10,7 +10,9 @@ Excel に貼り付けて使える解答書式です。セルの配置は日本�
 | `146_jun1kyu/index.html` | ブラウザで開くページ。「表をコピー」→ Excel の A1 に貼り付け。.xlsx のダウンロードもここからできる（1ファイルで動く） |
 | `146_jun1kyu/第146回_表計算準1級_解答書式.xlsx` | 入力データ入りの書式 |
 | `146_jun1kyu/第146回_表計算準1級_解答書式_見出しのみ.xlsx` | 見出しと罫線だけの書式 |
-| `146_jun1kyu/build.py` | 上の3つを作り直すスクリプト（`python3 build.py`、openpyxl が必要） |
+| `146_jun1kyu/貼り付け用_入力データ入り.html`（`_見出しのみ.html`） | 表だけのページ。ブラウザで開いて Ctrl+A → Ctrl+C → Excel の A1 で Ctrl+V（罫線つき） |
+| `146_jun1kyu/貼り付け用_入力データ入り.txt`（`_見出しのみ.txt`） | タブ区切りの文字だけ。メモ帳で開いて Ctrl+A → Ctrl+C → Excel の A1 で Ctrl+V（罫線なし） |
+| `146_jun1kyu/build.py` | 上のファイルをすべて作り直すスクリプト（`python3 build.py`、openpyxl が必要） |
 | `146_jun1kyu/page_template.html` | `index.html` のひな形 |
 
 配置：出力形式1 A1:I12、貸室テーブル K2:M7、出力形式2 O1:X12、ＯＰ率テーブル Z2:AA7、割引率表 Z9:AA13、出力形式3 AC2:AD3

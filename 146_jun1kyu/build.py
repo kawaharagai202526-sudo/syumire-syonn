@@ -301,7 +301,7 @@ def merged_skip(sheet: Sheet):
     return skip, span
 
 
-def to_clip_html(sheet: Sheet) -> str:
+def to_clip_html(sheet: Sheet, borders: dict = CLIP_BORDER) -> str:
     skip, span = merged_skip(sheet)
     out = ['<table style="border-collapse:collapse">']
     for r in range(1, sheet.max_row + 1):
@@ -315,7 +315,7 @@ def to_clip_html(sheet: Sheet) -> str:
                 b["right"] = sheet.borders.get((r, c + span[(r, c)] - 1), {}).get("right")
             for side in ("top", "right", "bottom", "left"):
                 if b.get(side):
-                    style.append(f"border-{side}:{CLIP_BORDER[b[side]]}")
+                    style.append(f"border-{side}:{borders[b[side]]}")
             cell = sheet.cells.get((r, c))
             text = ""
             attrs = f' colspan="{span[(r, c)]}"' if (r, c) in span else ""
@@ -341,6 +341,33 @@ def to_tsv(sheet: Sheet) -> str:
         row = [display(sheet.cells[(r, c)]) if (r, c) in sheet.cells else "" for c in range(1, sheet.max_col + 1)]
         lines.append("\t".join(row).rstrip("\t"))
     return "\r\n".join(lines) + "\r\n"
+
+
+# ---------------------------------------------------------------- 貼り付け用ファイル
+# ブラウザで開いて Ctrl+A → Ctrl+C すると、ブラウザが描画結果の書式（罫線・揃え・フォント）ごとコピーする。
+# 罫線は描画で丸められない整数 px にしておく（2px ≒ 1.5pt が太線、1px が細線として Excel に入る）。
+PASTE_BORDER = {"thin": "1px solid #000000", "medium": "2px solid #000000"}
+PASTE_NAMES = {
+    "data": ("貼り付け用_入力データ入り.html", "貼り付け用_入力データ入り.txt"),
+    "blank": ("貼り付け用_見出しのみ.html", "貼り付け用_見出しのみ.txt"),
+}
+
+
+def to_paste_page(sheet: Sheet) -> str:
+    """表だけのページ。Excel の［ファイル］→［開く］で直接開くこともできる。"""
+    widths = [col_px(col(c)) for c in range(1, sheet.max_col + 1)]
+    cols = "".join(f'<col style="width:{w}px">' for w in widths)
+    table = to_clip_html(sheet, PASTE_BORDER).replace(
+        '<table style="border-collapse:collapse">',
+        f'<table style="border-collapse:collapse;table-layout:fixed;width:{sum(widths)}px"><colgroup>{cols}</colgroup>', 1)
+    return (
+        '<!DOCTYPE html>\n<html lang="ja" xmlns:x="urn:schemas-microsoft-com:office:excel">\n<head>\n'
+        '<meta charset="utf-8">\n'
+        "<title>貼り付け用：Ctrl+A → Ctrl+C → Excel の A1 で Ctrl+V</title>\n"
+        "<style>body{margin:0;font-family:\"游ゴシック\",\"Yu Gothic\",Meiryo,sans-serif;font-size:11pt;color:#000;background:#fff}"
+        "td{padding:0 3px;height:18pt;vertical-align:middle}</style>\n"
+        f"</head>\n<body>{table}</body>\n</html>\n"
+    )
 
 
 # ---------------------------------------------------------------- 画面のプレビュー
@@ -419,7 +446,12 @@ def main():
     for mode, name in XLSX_NAMES.items():
         (HERE / name).write_bytes(xlsx[mode])
     (HERE / "index.html").write_text(build_page(sheets, xlsx), encoding="utf-8")
-    print("作成しました:", ", ".join([*XLSX_NAMES.values(), "index.html"]))
+    for mode, (html_name, txt_name) in PASTE_NAMES.items():
+        (HERE / html_name).write_text(to_paste_page(sheets[mode]), encoding="utf-8")
+        # メモ帳で文字化けしないよう BOM つき UTF-8、改行は CRLF
+        (HERE / txt_name).write_bytes(("\ufeff" + to_tsv(sheets[mode])).encode("utf-8"))
+    names = [*XLSX_NAMES.values(), "index.html", *[n for pair in PASTE_NAMES.values() for n in pair]]
+    print("作成しました:", ", ".join(names))
 
 
 if __name__ == "__main__":
