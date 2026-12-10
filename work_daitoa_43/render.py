@@ -167,6 +167,9 @@ def draw_trail(dr, cam, route, upto, color, dashed=True, width=5, arrow=True):
 def wrap(s, n=15):
     if len(s) <= n: return [s]
     mid = len(s) / 2; best = None
+    sp = [i for i, ch in enumerate(s) if ch == ' ' and i <= n + 1 and len(s) - i - 1 <= n + 1]   # 空白があれば空白で折る（単語の途中で切らない）
+    if sp:
+        i = min(sp, key=lambda k: abs(k - mid)); return [s[:i], s[i + 1:]]
     for i in range(6, len(s) - 4):
         if s[i-1] in '、。' or s[i-1] in 'はがをにでとのも' and s[i] not in 'はがをにでとのも、。':
             sc_ = abs(i - mid) - (3 if s[i-1] in '、。' else 0)
