@@ -353,13 +353,14 @@ def photo_active(sc, t):
     for c in getattr(sc, 'cards', []):
         t0 = sc.S(c['line']) + c['a'] * (sc.E(c['line']) - sc.S(c['line']))
         t1 = sc.S(c['line']) + c['b'] * (sc.E(c['line']) - sc.S(c['line']))
+        if c.get('dur'): t1 = min(t1, t0 + c['dur'])               # 大きく出す写真は短く（約2秒）
         if t0 - 0.05 <= t <= t1 + 0.4:
             fin = sm((t - t0) / 0.35); fout = 1 - sm((t - t1) / 0.35)
             out.append((c, max(0.0, min(1.0, (t - t0) / max(1e-6, t1 - t0))), max(0.0, min(fin, fout))))
     return out
 
 def photo_cards(sc, t, img):
-    act = photo_active(sc, t)
+    act = [a for a in photo_active(sc, t) if a[0].get('kind') != 'pin']
     if not act: return img
     a_max = max(o for _, _, o in act)
     ramp = np.zeros(H, dtype=np.float32)                              # 地図を少し暗くして写真を見やすくする（上下は滑らかに消す）
@@ -400,6 +401,55 @@ def photo_cards(sc, t, img):
         img = Image.alpha_composite(img, ov)
     return img
 
+def fleet_xy(sc, t, key):
+    """艦隊の現在位置（経度, 緯度）"""
+    k_idx, n_idx, o_idx, h_idx = fleets(sc, t)
+    r = {'kurita': (K_ROUTE, k_idx), 'nishimura': (N_ROUTE, n_idx), 'ozawa': (O_ROUTE, o_idx), 'halsey': (HAL_ROUTE, h_idx)}[key]
+    x, y, _ = route_pos(*r)
+    return x, y
+
+def pin_cards(sc, t, img, cam):
+    """人物写真を小さくして、該当する艦隊の近くに表示する（艦隊と一緒に動く）"""
+    act = [a for a in photo_active(sc, t) if a[0].get('kind') == 'pin']
+    for c, prog, op in act:
+        if op <= 0.01: continue
+        fx, fy = fleet_xy(sc, t, c['follow'])
+        q = cam.p(fx, fy, 0.3)
+        if not q: continue
+        src = load_photo(c['img']); sw, sh = src.size
+        f = min(150 / sw, 196 / sh); dw, dh = int(sw * f), int(sh * f)
+        pic = src.resize((dw, dh), Image.LANCZOS)
+        nm = c['name']; fnt = F(24)
+        tw = int(ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(nm, font=fnt))
+        cw = max(dw, tw) + 24; ch = dh + 12 + 40 + 6
+        col = JP if c.get('color', 'JP') == 'JP' else US
+        side = c.get('side', 'up'); slide = int((1 - op) * 16)
+        if side in ('left', 'right'):                                  # 艦隊の横に置く
+            gap = c.get('gap', 46)
+            cx = q[0] + (-(cw // 2 + gap) if side == 'left' else (cw // 2 + gap))
+            cx = max(cw // 2 + 16, min(W - cw // 2 - 16, cx))
+            y0 = int(q[1] - ch // 2 - 24 + c.get('dy', 0) + slide); y1 = y0 + ch
+            ex, ey = (cx + cw // 2, y0 + ch // 2) if side == 'left' else (cx - cw // 2, y0 + ch // 2)
+        else:
+            cx = max(cw // 2 + 16, min(W - cw // 2 - 16, q[0]))
+            if side == 'up':
+                by = q[1] - c.get('gap', 96) + slide; y0 = int(by - ch); y1 = int(by)
+            else:
+                y0 = int(q[1] + c.get('gap', 64) - slide); y1 = y0 + ch
+            ex, ey = cx, (y1 if side == 'up' else y0)
+        x0 = int(cx - cw // 2)
+        ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+        d.line([(q[0], q[1] - 6), (ex, ey)], fill=col + (255,), width=4)   # 艦隊とカードを結ぶ線
+        d.ellipse((q[0] - 8, q[1] - 14, q[0] + 8, q[1] + 2), fill=col + (255,), outline=(255, 255, 255, 255), width=2)
+        d.rounded_rectangle((x0 + 5, y0 + 6, x0 + cw + 5, y1 + 6), 12, fill=(0, 0, 0, 120))
+        d.rounded_rectangle((x0, y0, x0 + cw, y1), 12, fill=(244, 240, 230, 255), outline=col + (255,), width=5)
+        ov.paste(pic, (int(cx - dw // 2), y0 + 12))
+        d = ImageDraw.Draw(ov)
+        d.text((cx, y0 + 12 + dh + 26), nm, font=fnt, fill=(24, 22, 18, 255), anchor='mm')
+        if op < 1: ov.putalpha(ov.getchannel('A').point(lambda v: int(v * op)))
+        img = Image.alpha_composite(img, ov)
+    return img
+
 def overlays(sc, t, img, cam):
     img = img.convert('RGBA')
     # 上部タイトル
@@ -415,6 +465,7 @@ def overlays(sc, t, img, cam):
         d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
     img = Image.alpha_composite(img, ov)
     img = photo_cards(sc, t, img)        # 写真カード（字幕・結果パネルより下の層）
+    img = pin_cards(sc, t, img, cam)     # 人物の小さな写真（艦隊に付いて動く）
     # 数字パネル（結果）
     if sc.S('res') - 0.2 <= t:
         img = result_panel(sc, t, img)
