@@ -38,19 +38,16 @@
 本動画は史実をもとに作成しています。数字や評価には諸説あります。誤りにお気づきの点があればコメントでお知らせください。
 
 【画像クレジット】
-動画内の写真・資料図はすべて Wikimedia Commons でパブリックドメインと表示されているものです。
+動画内の写真はすべて Wikimedia Commons でパブリックドメインと表示されているものです。
 1. 武蔵（ブルネイ出撃）：Japanese battleship Musashi underway in 1944 (NH 63473) (cropped).jpg https://commons.wikimedia.org/wiki/File:Japanese_battleship_Musashi_underway_in_1944_(NH_63473)_(cropped).jpg
 2. マッカーサー上陸：Douglas MacArthur lands Leyte.jpg https://commons.wikimedia.org/wiki/File:Douglas_MacArthur_lands_Leyte.jpg
 3. 栗田健男中将：Takeo Kurita.jpg https://commons.wikimedia.org/wiki/File:Takeo_Kurita.jpg
 4. 小沢治三郎中将：Jisaburō Ozawa as vice admiral.jpg https://commons.wikimedia.org/wiki/File:Jisaburō_Ozawa_as_vice_admiral.jpg
 5. ハルゼー提督：Admiral William F Halsey.jpg https://commons.wikimedia.org/wiki/File:Admiral_William_F_Halsey.jpg
-6. 武蔵への空襲：Japanese battleship Musashi under attack in the Sibuyan Sea, 24 October 1944 (80-G-281764).jpg https://commons.wikimedia.org/wiki/File:Japanese_battleship_Musashi_under_attack_in_the_Sibuyan_Sea,_24_October_1944_(80-G-281764).jpg
-7. 武蔵の沈没：Japanese battleship Musashi on 24 October 1944, down at the bow and sinking (NH 63434).jpg https://commons.wikimedia.org/wiki/File:Japanese_battleship_Musashi_on_24_October_1944,_down_at_the_bow_and_sinking_(NH_63434).jpg
-8. 西村祥治中将：NH 63424 Vice Admiral Shoji Nishimura, IJN.jpg https://commons.wikimedia.org/wiki/File:NH_63424_Vice_Admiral_Shoji_Nishimura,_IJN.jpg
-9. スリガオ海峡の米戦艦：USS West Virginia (BB-48) firing during the Battle of Surigao Strait in October 1944 (cropped).jpg https://commons.wikimedia.org/wiki/File:USS_West_Virginia_(BB-48)_firing_during_the_Battle_of_Surigao_Strait_in_October_1944_(cropped).jpg
-10. サマール沖（煙幕）：USS Gambier Bay (CVE-73) and escorts making smoke off Samar 1944.jpeg https://commons.wikimedia.org/wiki/File:USS_Gambier_Bay_(CVE-73)_and_escorts_making_smoke_off_Samar_1944.jpeg
-11. サマール沖（砲撃）：USS Gambier Bay (CVE-73) under fire at Samar 1944.jpeg https://commons.wikimedia.org/wiki/File:USS_Gambier_Bay_(CVE-73)_under_fire_at_Samar_1944.jpeg
-12. 戦況図：Leyte map annotated.jpg https://commons.wikimedia.org/wiki/File:Leyte_map_annotated.jpg
+6. 武蔵の沈没：Japanese battleship Musashi on 24 October 1944, down at the bow and sinking (NH 63434).jpg https://commons.wikimedia.org/wiki/File:Japanese_battleship_Musashi_on_24_October_1944,_down_at_the_bow_and_sinking_(NH_63434).jpg
+7. 西村祥治中将：NH 63424 Vice Admiral Shoji Nishimura, IJN.jpg https://commons.wikimedia.org/wiki/File:NH_63424_Vice_Admiral_Shoji_Nishimura,_IJN.jpg
+8. スリガオ海峡の米戦艦：USS West Virginia (BB-48) firing during the Battle of Surigao Strait in October 1944 (cropped).jpg https://commons.wikimedia.org/wiki/File:USS_West_Virginia_(BB-48)_firing_during_the_Battle_of_Surigao_Strait_in_October_1944_(cropped).jpg
+9. サマール沖（煙幕）：USS Gambier Bay (CVE-73) and escorts making smoke off Samar 1944.jpeg https://commons.wikimedia.org/wiki/File:USS_Gambier_Bay_(CVE-73)_and_escorts_making_smoke_off_Samar_1944.jpeg
 
 【音声クレジット】
 音声：AquesTalk（株式会社アクエスト）
