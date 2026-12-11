@@ -54,6 +54,30 @@ URA_S = MP([(44.9,46.9),(44.3,47.6),(43.55,48.5)])                             #
 RELIEF = MP([(42.6,47.2),(43.2,47.7),(43.55,48.0)])                            # 冬の嵐作戦（救援）
 AIR = MP([(38.6,48.9),(41.0,48.9),(43.6,48.8)])                                # 空輸の経路
 
+# ---------- 前線と支配地域（略図：おおよその位置。経度,緯度） ----------
+# 14点を北→南（ドン川・ヴォルガ川・コーカサスの順）にたどる。0=1942年6月（ブラウ作戦の前）、1=1942年9月ごろ（最大進出）、2=11月23日（包囲完成）、3=1943年2月初め
+FRONT = {
+ 0: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.2,50.9),(36.9,50.3),(37.4,49.6),(37.9,49.0),(38.2,48.5),(38.5,48.0),(38.8,47.6),(39.0,47.2),(39.0,47.1),(38.4,46.6),(37.6,45.3)],
+ 1: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.5,51.3),(38.0,51.3),(39.1,51.7),(40.6,50.4),(42.7,49.6),(43.5,48.9),(44.4,48.7),(44.4,46.4),(44.6,43.8),(40.2,44.5),(37.8,44.7)],
+ 2: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.5,51.3),(38.0,51.3),(39.1,51.7),(40.3,50.3),(41.3,49.5),(41.9,48.7),(43.0,47.8),(44.2,46.4),(44.6,43.8),(40.2,44.5),(37.8,44.7)],
+ 3: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.4,51.2),(37.5,51.0),(37.8,50.4),(38.0,49.7),(38.5,49.0),(39.0,48.0),(39.6,47.4),(40.2,46.5),(39.6,45.4),(38.8,44.9),(37.8,44.7)],
+}
+GER_TAIL = [(37.0,44.5),(36.0,43.5),(34.0,41.0),(22,40.6)]
+SOV_TAIL = [(38.5,44.3),(39.7,43.5),(41.2,42.9),(41.8,42.0),(43.5,41.2),(44.4,40.0),(46.0,38.9),(48.0,38.4),(49.0,38.4),(54.2,37.6),(62,37.5),(62,60),(36.8,60)]
+C_GER, C_SOV = (98, 116, 142), (128, 92, 80)     # 枢軸側（ドイツなど）＝青みの灰色、ソ連側＝赤茶色
+
+def front_at(sc, t):
+    S, E = sc.S, sc.E
+    keys = [(0, 0.0), (S('bg'), 0.0), (E('bg'), 1.0), (S('ura'), 1.0), (E('ura'), 2.0), (S('sur'), 2.0), (E('sur'), 3.0), (1e9, 3.0)]
+    st = anchors(keys, t); i = min(2, int(st)); f = sm(st - i)
+    return [(lerp(a[0], b[0], f), lerp(a[1], b[1], f)) for a, b in zip(FRONT[i], FRONT[i + 1])]
+
+def territory(sc, t):
+    fr = front_at(sc, t); S, E = sc.S, sc.E
+    ring = sm((t - lerp(S('ura'), E('ura'), 0.55)) / 1.0) * (1 - sm((t - lerp(S('sur'), E('sur'), 0.5)) / max(0.4, 0.5 * (E('sur') - S('sur')))))
+    pocket = [(RING_C[0] + RING_R[0] * 1.15 * math.cos(a / 32 * 2 * math.pi), RING_C[1] + RING_R[1] * 1.15 * math.sin(a / 32 * 2 * math.pi)) for a in range(32)]
+    return MP([(22, 60), (36.8, 60)] + fr + GER_TAIL), MP(fr + SOV_TAIL), MP(fr), pocket, ring
+
 # ---------- カメラ ----------
 FPX = 1000.0
 class Cam:
@@ -115,7 +139,7 @@ def poly_clip(cam, pts, z=0.0, near=0.04):
     if len(out) < 3: return None
     return [(W / 2 + FPX * vx / zc, cam.cy - FPX * yc / zc) for vx, yc, zc in out]
 
-def draw_land(dr, cam, h=0.22):
+def draw_land(dr, cam, h=0.22, terr=None):
     top = poly_pts(cam, LAND_BASE, h); base = poly_pts(cam, LAND_BASE, 0.0)
     if top and base:                                        # 地図の縁（側面）は全頂点が見えるときだけ
         n = len(LAND_BASE)
@@ -124,6 +148,14 @@ def draw_land(dr, cam, h=0.22):
             dr.polygon([base[i], base[j], top[j], top[i]], fill=LAND_SIDE)
     tp = poly_clip(cam, LAND_BASE, h)
     if tp: dr.polygon(tp, fill=LAND_TOP)
+    if terr:                                                 # 両陣営の支配地域に色を付ける（ソ連側→枢軸側の順に重ねる。海は後で上から描く）
+        ger, sov, _fr, pocket, pk = terr
+        for pts, col in ((sov, C_SOV), (ger, C_GER)):
+            q_ = poly_clip(cam, pts, h + 0.004)
+            if q_: dr.polygon(q_, fill=col)
+        if pk > 0.02:
+            q_ = poly_clip(cam, pocket, h + 0.006)
+            if q_: dr.polygon(q_, fill=mix(C_SOV, C_GER, pk))
     gc = mix(LAND_TOP, (170, 190, 150), 0.16)               # 経緯線（2度ごと）
     for lon in range(22, 63, 2):
         a, b = cam.p(*M(lon, 37), h + 0.002), cam.p(*M(lon, 60), h + 0.002)
@@ -137,6 +169,11 @@ def draw_land(dr, cam, h=0.22):
     for pts in RIVERS.values():                             # 川
         q = [cam.p(x, y, h + 0.02) for x, y in pts]; q = [a[:2] for a in q if a]
         if len(q) > 1: dr.line(q, fill=RIVER, width=max(3, min(10, int(160 / max(1.5, cam.d)))), joint='curve')
+    if terr:                                                # 前線（おおよその位置）
+        qf = [cam.p(x, y, h + 0.03) for x, y in terr[2]]; qf = [a[:2] for a in qf if a]
+        if len(qf) > 1:
+            wl = max(3, min(8, int(120 / max(1.5, cam.d))))
+            dr.line(qf, fill=(18, 22, 30), width=wl + 4, joint='curve'); dr.line(qf, fill=(246, 238, 208), width=wl, joint='curve')
     for k, (x, y) in enumerate(CAUCASUS):                   # 山脈（小さな三角柱）
         for dx, dy, s in [(0, 0, 1.0), (0.22, -0.1, 0.7), (-0.2, 0.12, 0.8)]:
             b = cam.p(x + dx, y + dy, h); a = cam.p(x + dx, y + dy, h + 0.5 * s * max(0.4, cam.d / 20))
@@ -320,7 +357,7 @@ def render(sc, t):
     cam = camera(sc, t)
     img = Image.new('RGB', (W, H)); img.paste(Image.fromarray(BG), (0, 0))
     dr = ImageDraw.Draw(img)
-    draw_land(dr, cam)
+    draw_land(dr, cam, terr=territory(sc, t))
     far = cam.d > 3
     # 地名・海・川の名前（カメラに近いものだけ）
     rad = cam.d * 0.85
@@ -413,24 +450,46 @@ def render(sc, t):
             draw_tank(dr, cam, lerp(x0, x1, sm(us)), lerp(y0, y1, sm(us)), math.atan2(y1 - y0, x1 - x0), RU, 1.6)
     # ---- ラベル ----
     if far and S('bg') - 0.2 <= t < S('ord'):
-        x, y, hd = route_pos(G6, g6); tag(cam, dr, x, y, 'ドイツ軍', DE, -52, 28)
-        tx_, ty_ = M(45.2, 41.8); tag(cam, dr, tx_, ty_, 'コーカサスの油田', GOLD, 0, 28)
+        x, y, hd = route_pos(G6, g6); tag_leader(cam, dr, x, y, 'B軍集団', DE, 135, -100, 28)
+        xa, ya, _h = route_pos(GA, ga); tag_leader(cam, dr, xa, ya, 'A軍集団', DE, 95, 62, 28)
+        tx_, ty_ = M(46.8, 44.4); tag(cam, dr, tx_, ty_, 'コーカサスの油田', GOLD, 0, 28)
     if far and S('ord') - 0.1 <= t < S('adv'):
         sx, sy = M(44.45, 48.55); tag(cam, dr, sx, sy, 'ソ連軍', RU, 40, 28)
     if far and S('adv') <= t < S('ura') - 0.2:
-        x, y, hd = route_pos(G6, g6); tag(cam, dr, x, y, 'ドイツ第6軍', DE, -48, 28)
+        x, y, hd = route_pos(G6, g6); tag_leader(cam, dr, x, y, 'B軍集団 第6軍', DE, -30, -80, 28)
     if far and S('ura') <= t < E('sur') + 0.3:
         tag(cam, dr, RING_C[0], RING_C[1] + RING_R[1] * 0.2, '包囲された枢軸軍', DE, 70, 28)
         if t < E('ura'): tag(cam, dr, *URA_N[1], 'ソ連軍の反攻', RU, -44, 26)
     if far and S('rel') <= t < S('sur'):
         tag(cam, dr, *RELIEF[1], '救援作戦（失敗）', DE, 52, 26)
         tag(cam, dr, *AIR[1], '空輸', DE, -46, 26)
+    legend(dr)
     img = overlays(sc, t, img, cam)
     return img
 
 def tag(cam, dr, x, y, s, col, dy=-34, size=30):
     q = cam.p(x, y, 0.6)
     if q: chip(dr, (q[0], q[1] + dy), s, size, col)
+
+def tag_leader(cam, dr, x, y, s, col, dx, dy, size=28):
+    """部隊から引き出し線を伸ばして名札を付ける（A軍集団・B軍集団など、説明の代わりに地図へ書き込む）"""
+    q = cam.p(x, y, 0.5)
+    if not q: return
+    c = (q[0] + dx, q[1] + dy)
+    dr.line([(q[0], q[1]), c], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), c], fill=(246, 238, 208), width=3)
+    dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(246, 238, 208), outline=(18, 22, 30), width=2)
+    chip(dr, c, s, size, col)
+
+def legend(dr):
+    x0, y0 = 50, 1268
+    dr.rounded_rectangle((x0, y0, x0 + 560, y0 + 122), 14, fill=(8, 16, 30), outline=(110, 150, 190), width=2)
+    for k, (col, txt) in enumerate([(C_GER, '枢軸側（ドイツなど）の支配地域'), (C_SOV, 'ソ連側の支配地域')]):
+        yy = y0 + 25 + 36 * k
+        dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=col, outline=(235, 235, 235), width=2)
+        dr.text((x0 + 66, yy), txt, font=F(27), fill=(255, 255, 255), anchor='lm')
+    yy = y0 + 25 + 36 * 2
+    dr.line([(x0 + 18, yy), (x0 + 50, yy)], fill=(18, 22, 30), width=9); dr.line([(x0 + 18, yy), (x0 + 50, yy)], fill=(246, 238, 208), width=5)
+    dr.text((x0 + 66, yy), '前線（おおよその位置・略図）', font=F(27), fill=(255, 255, 255), anchor='lm')
 
 BG = None
 def make_bg():
