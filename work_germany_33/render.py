@@ -39,7 +39,7 @@ RIVERS = {
  'don': MP([(39.1,53.0),(39.2,51.7),(40.1,50.5),(41.3,49.9),(42.7,49.6),(43.4,49.0),(43.6,48.6),(42.8,48.0),(42.1,47.65),(40.9,47.4),(39.7,47.2),(38.9,47.1)]),
 }
 CAUCASUS = MP([(38.8,44.3),(40.2,43.7),(42.0,43.2),(44.0,42.9),(46.0,42.6),(48.0,42.0)])   # コーカサス山脈の稜線
-CITIES = [('rostov','ロストフ',39.7,47.2,(-90,-34)), ('stalingrad','スターリングラード',44.5,48.7,(110,-6)), ('kalach','カラチ',43.45,48.7,(-86,22)),
+CITIES = [('rostov','ロストフ',39.7,47.2,(-90,-34)), ('stalingrad','スターリングラード',44.5,48.7,(125,40)), ('kalach','カラチ',43.45,48.7,(-86,22)),
           ('voronezh','ヴォロネジ',39.2,51.7,(-86,0)), ('kharkov','ハリコフ',36.2,50.0,(0,-34)), ('baku','バクー',49.9,40.4,(-58,-30)),
           ('grozny','グロズヌイ',45.7,43.3,(60,-30)), ('maikop','マイコプ',40.1,44.6,(-64,-30))]
 SEA_LABELS = [('黒海',31.0,43.3),('アゾフ海',37.2,46.2),('カスピ海',51.2,43.6)]
@@ -671,19 +671,22 @@ def draw_sub(img, line, s):
 RESULT = None
 def result_panel(sc, t, img):
     a = sm((t - (sc.S('res') - 0.2)) / 0.8)
-    b = 1 - sm((t - (sc.S('next') - 0.3)) / 0.6)
-    k = a * b
-    if k <= 0.01: return img
+    kb = a * (1 - sm((t - (sc.S('next') + 0.15)) / 0.3))      # 背景：次回予告の板が出そろうまで残す
+    k = a * (1 - sm((t - (sc.S('next') - 0.35)) / 0.3))       # 棒グラフ・文字：次回予告が出る前に消す（重ならないように）
+    if kb <= 0.01: return img
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(215 * k)))
-    items = sc.result_items            # (ラベル, 棒の高さの値, 表示する数字)
-    cam = Cam(0, 0.7, 7.6, 36); cam.cy = H * 0.52
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(232 * kb)))
+    if k <= 0.01: return Image.alpha_composite(img, ov)
+    items = sc.result_items            # (ラベル, 棒の高さの値, 表示する数字[, 色 DE/AX/RU])
+    cam = Cam(0, 0.7, 8.6, 36); cam.cy = H * 0.52
     d2 = ImageDraw.Draw(ov)
-    d2.text((W // 2, 520), sc.result_title, font=F(40), fill=(255, 255, 255, int(255 * k)), anchor='mm')
-    n = len(items); vmax = max(v for _, v, _ in items)
-    for i, (nm, val, disp) in enumerate(items):
+    d2.text((W // 2, 520), sc.result_title, font=F(fit_font(sc.result_title, 40, W - 100, 28)), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+    n = len(items); vmax = max(it[1] for it in items)
+    COL = {'DE': DE, 'AX': AX, 'RU': RU}
+    for i, it in enumerate(items):
+        nm, val, disp = it[0], it[1], it[2]
         grow = sm((t - sc.S('res') - 0.3 - 0.35 * i) / 0.9) * k
-        x = (i - (n - 1) / 2) * 1.55
+        x = (i - (n - 1) / 2) * 1.5
         hgt = val / vmax * 2.6 * grow
         faces = box_faces(x, 0, 0, 0.9, 0.9, max(0.02, hgt), 0)
         its = []
@@ -692,12 +695,15 @@ def result_panel(sc, t, img):
             if any(q is None for q in pr): continue
             its.append((sum(q[2] for q in pr) / 4, [(q[0], q[1]) for q in pr], shade(f)))
         its.sort(key=lambda z: -z[0])
-        col = [DE, AX, RU][i % 3]
+        col = COL.get(it[3] if len(it) > 3 else '', [DE, AX, RU][i % 3])
         for _, pts, sh in its:
             c = tuple(min(255, int(col[j] * (0.45 + 0.75 * sh))) for j in range(3)) + (int(255 * k),)
             d2.polygon(pts, fill=c, outline=(20, 8, 8, int(255 * k)))
         q = cam.p(x, 0, max(0.02, hgt))
-        if q: d2.text((q[0], q[1] - 40), disp, font=F(44), fill=(255, 226, 140, int(255 * k)), anchor='mm')
+        if q:
+            rows_ = disp.split('\n')
+            for r_i, r_ in enumerate(rows_):
+                d2.text((q[0], q[1] - 58 - 46 * (len(rows_) - 1 - r_i)), r_, font=F(40), fill=(255, 226, 140, int(255 * k)), anchor='mm')
         q0 = cam.p(x, -0.9, 0)
         if q0:
             for r_i, r_ in enumerate(nm.split('\n')):
@@ -708,9 +714,9 @@ def result_panel(sc, t, img):
     return Image.alpha_composite(img, ov)
 
 def next_card(sc, t, img):
-    a = sm((t - (sc.S('next') - 0.2)) / 0.7)
+    a = sm((t - (sc.S('next') - 0.1)) / 0.55)
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(225 * a)))
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(232 * a)))
     d.rounded_rectangle((90, 600, W - 90, 1000), 30, fill=(10, 22, 42, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=5)
     d.text((W // 2, 680), '次回予告（%s）' % sc.next_when, font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
     d.text((W // 2, 780), sc.next_no, font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
@@ -721,9 +727,9 @@ def next_card(sc, t, img):
     nc = getattr(sc, 'notice_close', '')
     if nc:                                               # 動画の最後の注意書き
         rows = [r for r in nc.split('\n')]
-        d.rounded_rectangle((60, y + 10, W - 60, y + 30 + 50 * len(rows)), 16, fill=(40, 30, 10, int(230 * a)), outline=(255, 214, 102, int(255 * a)), width=3)
+        d.rounded_rectangle((50, y + 10, W - 50, y + 30 + 52 * len(rows)), 16, fill=(40, 30, 10, int(230 * a)), outline=(255, 214, 102, int(255 * a)), width=3)
         for k_, r in enumerate(rows):
-            d.text((W // 2, y + 44 + 50 * k_), r, font=F(fit_font(r, 28, W - 150)), fill=(255, 240, 205, int(255 * a)), anchor='mm')
+            d.text((W // 2, y + 44 + 52 * k_), r, font=F(fit_font(r, 30, W - 130, 28)), fill=(255, 240, 205, int(255 * a)), anchor='mm')
     return Image.alpha_composite(img, ov)
 
 # ---------- メイン ----------
