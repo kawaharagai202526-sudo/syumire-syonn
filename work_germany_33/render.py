@@ -39,7 +39,7 @@ RIVERS = {
  'don': MP([(39.1,53.0),(39.2,51.7),(40.1,50.5),(41.3,49.9),(42.7,49.6),(43.4,49.0),(43.6,48.6),(42.8,48.0),(42.1,47.65),(40.9,47.4),(39.7,47.2),(38.9,47.1)]),
 }
 CAUCASUS = MP([(38.8,44.3),(40.2,43.7),(42.0,43.2),(44.0,42.9),(46.0,42.6),(48.0,42.0)])   # コーカサス山脈の稜線
-CITIES = [('rostov','ロストフ',39.7,47.2,(-90,-34)), ('stalingrad','スターリングラード',44.5,48.7,(125,40)), ('kalach','カラチ',43.45,48.7,(-86,22)),
+CITIES = [('rostov','ロストフ',39.7,47.2,(-90,-34)), ('stalingrad','スターリングラード',44.5,48.7,(150,40)), ('kalach','カラチ',43.45,48.7,(-86,22)),
           ('voronezh','ヴォロネジ',39.2,51.7,(-86,0)), ('kharkov','ハリコフ',36.2,50.0,(0,-34)), ('baku','バクー',49.9,40.4,(-58,-30)),
           ('grozny','グロズヌイ',45.7,43.3,(60,-30)), ('maikop','マイコプ',40.1,44.6,(-64,-30))]
 SEA_LABELS = [('黒海',31.0,43.3),('アゾフ海',37.2,46.2),('カスピ海',51.2,43.6)]
@@ -57,24 +57,24 @@ AIR = MP([(38.6,48.9),(41.0,48.9),(43.6,48.8)])                                #
 # ---------- 前線と支配地域（略図：おおよその位置。経度,緯度） ----------
 # 14点を北→南（ドン川・ヴォルガ川・コーカサスの順）にたどる。0=1942年6月（ブラウ作戦の前）、1=1942年9月ごろ（最大進出）、2=11月23日（包囲完成）、3=1943年2月初め
 FRONT = {
- 0: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.2,50.9),(36.9,50.3),(37.4,49.6),(37.9,49.0),(38.2,48.5),(38.5,48.0),(38.8,47.6),(39.0,47.2),(39.0,47.1),(38.4,46.6),(37.6,45.3)],
- 1: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.5,51.3),(38.0,51.3),(39.1,51.7),(40.6,50.4),(42.7,49.6),(43.5,48.9),(44.4,48.7),(44.4,46.4),(44.6,43.8),(40.2,44.5),(37.8,44.7)],
- 2: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.5,51.3),(38.0,51.3),(39.1,51.7),(40.3,50.3),(41.3,49.5),(41.9,48.7),(43.0,47.8),(44.2,46.4),(44.6,43.8),(40.2,44.5),(37.8,44.7)],
- 3: [(36.8,54.0),(36.4,53.0),(35.8,52.0),(36.4,51.2),(37.5,51.0),(37.8,50.4),(38.0,49.7),(38.5,49.0),(39.0,48.0),(39.6,47.4),(40.2,46.5),(39.6,45.4),(38.8,44.9),(37.8,44.7)],
+ 0: [(36.8,54.0),(36.4,53.0),(37.3,52.3),(37.0,51.0),(36.9,50.3),(37.4,49.6),(37.9,49.0),(38.2,48.5),(38.5,48.0),(38.8,47.6),(39.0,47.2),(39.0,47.1),(38.4,46.6),(37.6,45.3)],
+ 1: [(36.8,54.0),(36.4,53.0),(37.0,52.6),(37.6,52.2),(38.3,52.0),(39.35,51.7),(40.6,50.4),(42.7,49.6),(43.5,48.9),(44.55,48.85),(44.7,46.4),(45.1,43.5),(39.9,44.0),(37.8,44.7)],
+ 2: [(36.8,54.0),(36.4,53.0),(37.0,52.6),(37.6,52.2),(38.3,52.0),(39.35,51.7),(40.3,50.3),(41.3,49.5),(41.9,48.7),(43.0,47.8),(44.7,46.4),(45.1,43.5),(39.9,44.0),(37.8,44.7)],
+ 3: [(36.8,54.0),(36.4,53.0),(36.9,52.4),(37.3,51.6),(37.5,51.0),(37.8,50.4),(38.0,49.7),(39.2,49.0),(40.3,48.2),(40.0,47.3),(40.2,46.5),(39.6,45.4),(38.8,44.9),(37.8,44.7)],
 }
 GER_TAIL = [(37.0,44.5),(36.0,43.5),(34.0,41.0),(22,40.6)]
-SOV_TAIL = [(38.5,44.3),(39.7,43.5),(41.2,42.9),(41.8,42.0),(43.5,41.2),(44.4,40.0),(46.0,38.9),(48.0,38.4),(49.0,38.4),(54.2,37.6),(62,37.5),(62,60),(36.8,60)]
+SOV_TAIL = [(37.0,44.5),(38.5,44.3),(39.7,43.5),(41.2,42.9),(41.8,42.0),(43.5,41.2),(44.8,39.7),(46.0,38.9),(47.4,39.4),(48.0,39.7),(48.4,39.3),(48.9,38.4),(49.0,38.4),(54.2,37.6),(62,37.5),(62,60),(36.8,60)]
 C_GER, C_SOV = (98, 116, 142), (128, 92, 80)     # 枢軸側（ドイツなど）＝青みの灰色、ソ連側＝赤茶色
 
 def front_at(sc, t):
     S, E = sc.S, sc.E
-    keys = [(0, 0.0), (S('bg'), 0.0), (E('bg'), 1.0), (S('ura'), 1.0), (E('ura'), 2.0), (S('sur'), 2.0), (E('sur'), 3.0), (1e9, 3.0)]
+    keys = [(0, 0.0), (S('bg'), 0.0), (E('ord'), 1.0), (S('ura'), 1.0), (E('ura'), 2.0), (S('sur'), 2.0), (E('sur'), 3.0), (1e9, 3.0)]
     st = anchors(keys, t); i = min(2, int(st)); f = sm(st - i)
     return [(lerp(a[0], b[0], f), lerp(a[1], b[1], f)) for a, b in zip(FRONT[i], FRONT[i + 1])]
 
 def territory(sc, t):
     fr = front_at(sc, t); S, E = sc.S, sc.E
-    ring = sm((t - lerp(S('ura'), E('ura'), 0.55)) / 1.0) * (1 - sm((t - lerp(S('sur'), E('sur'), 0.5)) / max(0.4, 0.5 * (E('sur') - S('sur')))))
+    ring = sm((t - (S('ura') - 0.3)) / 0.6) * (1 - sm((t - lerp(S('sur'), E('sur'), 0.5)) / max(0.4, 0.5 * (E('sur') - S('sur')))))
     pocket = [(RING_C[0] + RING_R[0] * 1.15 * math.cos(a / 32 * 2 * math.pi), RING_C[1] + RING_R[1] * 1.15 * math.sin(a / 32 * 2 * math.pi)) for a in range(32)]
     return MP([(22, 60), (36.8, 60)] + fr + GER_TAIL), MP(fr + SOV_TAIL), MP(fr), pocket, ring
 
@@ -139,6 +139,31 @@ def poly_clip(cam, pts, z=0.0, near=0.04):
     if len(out) < 3: return None
     return [(W / 2 + FPX * vx / zc, cam.cy - FPX * yc / zc) for vx, yc, zc in out]
 
+def line_clip(cam, pts, z=0.0, near=0.04):
+    """折れ線をカメラの近接面で切り取って投影する（カメラの後ろに回った部分だけを捨て、途切れさせない）"""
+    cs = []
+    for x, y in pts:
+        vx, vy, vz = x - cam.C[0], y - cam.C[1], z - cam.C[2]
+        cs.append((vx, vy * cam.s + vz * cam.c, vy * cam.c - vz * cam.s))
+    runs, cur = [], []
+    def prj(c): return (W / 2 + FPX * c[0] / c[2], cam.cy - FPX * c[1] / c[2])
+    for a, b in zip(cs, cs[1:]):
+        ain, bin_ = a[2] >= near, b[2] >= near
+        if not ain and not bin_:
+            if len(cur) > 1: runs.append(cur)
+            cur = []; continue
+        if ain != bin_:
+            u = (near - a[2]) / (b[2] - a[2]); c = tuple(a[k] + (b[k] - a[k]) * u for k in range(3))
+        if ain:
+            if not cur: cur.append(prj(a))
+            cur.append(prj(b) if bin_ else prj(c))
+            if not bin_:
+                runs.append(cur); cur = []
+        else:
+            cur = [prj(c), prj(b)]
+    if len(cur) > 1: runs.append(cur)
+    return runs
+
 def draw_land(dr, cam, h=0.22, terr=None):
     top = poly_pts(cam, LAND_BASE, h); base = poly_pts(cam, LAND_BASE, 0.0)
     if top and base:                                        # 地図の縁（側面）は全頂点が見えるときだけ
@@ -170,10 +195,10 @@ def draw_land(dr, cam, h=0.22, terr=None):
         q = [cam.p(x, y, h + 0.02) for x, y in pts]; q = [a[:2] for a in q if a]
         if len(q) > 1: dr.line(q, fill=RIVER, width=max(3, min(10, int(160 / max(1.5, cam.d)))), joint='curve')
     if terr:                                                # 前線（おおよその位置）
-        qf = [cam.p(x, y, h + 0.03) for x, y in terr[2]]; qf = [a[:2] for a in qf if a]
-        if len(qf) > 1:
-            wl = max(3, min(8, int(120 / max(1.5, cam.d))))
-            dr.line(qf, fill=(18, 22, 30), width=wl + 4, joint='curve'); dr.line(qf, fill=(246, 238, 208), width=wl, joint='curve')
+        wl = max(3, min(8, int(120 / max(1.5, cam.d))))
+        for run in line_clip(cam, terr[2], h + 0.03):
+            if len(run) > 1:
+                dr.line(run, fill=(18, 22, 30), width=wl + 4, joint='curve'); dr.line(run, fill=(246, 238, 208), width=wl, joint='curve')
     for k, (x, y) in enumerate(CAUCASUS):                   # 山脈（小さな三角柱）
         for dx, dy, s in [(0, 0, 1.0), (0.22, -0.1, 0.7), (-0.2, 0.12, 0.8)]:
             b = cam.p(x + dx, y + dy, h); a = cam.p(x + dx, y + dy, h + 0.5 * s * max(0.4, cam.d / 20))
@@ -248,17 +273,21 @@ def draw_trail(dr, cam, route, upto, color, dashed=True, width=5, arrow=True):
     if upto > n or not pts: pts.append(route_pos(route, upto)[:2])
     sp = [cam.p(x, y, 0.25) for x, y in pts]
     sp = [q for q in sp if q]
+    solid = []
     for a, b in zip(sp, sp[1:]):
         if dashed:
             d = math.hypot(b[0]-a[0], b[1]-a[1]); k = max(1, int(d // 22))
             for m in range(k):
                 t0, t1 = m / k, (m + 0.55) / k
-                dr.line([(lerp(a[0], b[0], t0), lerp(a[1], b[1], t0)), (lerp(a[0], b[0], t1), lerp(a[1], b[1], t1))], fill=color, width=width)
+                seg = [(lerp(a[0], b[0], t0), lerp(a[1], b[1], t0)), (lerp(a[0], b[0], t1), lerp(a[1], b[1], t1))]
+                dr.line(seg, fill=(18, 22, 30), width=width + 4); dr.line(seg, fill=color, width=width)
         else:
-            dr.line([a[:2], b[:2]], fill=color, width=width)
+            solid.append((a[:2], b[:2]))
+    for a, b in solid: dr.line([a, b], fill=(18, 22, 30), width=width + 4)
+    for a, b in solid: dr.line([a, b], fill=color, width=width)
     if arrow and len(sp) >= 2:
         a, b = sp[-2], sp[-1]; ang = math.atan2(b[1]-a[1], b[0]-a[0]); r = 24
-        dr.polygon([(b[0]+r*math.cos(ang), b[1]+r*math.sin(ang)), (b[0]+r*0.6*math.cos(ang+2.5), b[1]+r*0.6*math.sin(ang+2.5)), (b[0]+r*0.6*math.cos(ang-2.5), b[1]+r*0.6*math.sin(ang-2.5))], fill=color)
+        dr.polygon([(b[0]+r*math.cos(ang), b[1]+r*math.sin(ang)), (b[0]+r*0.6*math.cos(ang+2.5), b[1]+r*0.6*math.sin(ang+2.5)), (b[0]+r*0.6*math.cos(ang-2.5), b[1]+r*0.6*math.sin(ang-2.5))], fill=color, outline=(18, 22, 30))
 
 def wrap(s, n=15):
     if len(s) <= n: return [s]
@@ -307,7 +336,7 @@ def anchors(pairs, t):
 
 # ---------- カメラ・部隊の動き ----------
 CITY = M(44.15, 48.55)          # 市街戦の図の中心（市街は見やすいように拡大して描く）
-RING_C, RING_R = M(43.95, 48.7), (0.62, 0.5)   # 包囲された枢軸軍の範囲（楕円）
+RING_C, RING_R = M(44.08, 48.68), (0.28, 0.24)   # 包囲された枢軸軍の範囲（楕円）
 
 def camera(sc, t):
     m4 = lerp(sc.S('adv'), sc.E('adv'), 0.42)
@@ -450,20 +479,24 @@ def render(sc, t):
             draw_tank(dr, cam, lerp(x0, x1, sm(us)), lerp(y0, y1, sm(us)), math.atan2(y1 - y0, x1 - x0), RU, 1.6)
     # ---- ラベル ----
     if far and S('bg') - 0.2 <= t < S('ord'):
-        x, y, hd = route_pos(G6, g6); tag_leader(cam, dr, x, y, 'B軍集団', DE, 135, -100, 28)
+        x, y, hd = route_pos(G6, g6); tag_leader(cam, dr, x, y, 'B軍集団', DE, 215, -110, 28)
         xa, ya, _h = route_pos(GA, ga); tag_leader(cam, dr, xa, ya, 'A軍集団', DE, 95, 62, 28)
         tx_, ty_ = M(46.8, 44.4); tag(cam, dr, tx_, ty_, 'コーカサスの油田', GOLD, 0, 28)
     if far and S('ord') - 0.1 <= t < S('adv'):
-        sx, sy = M(44.45, 48.55); tag(cam, dr, sx, sy, 'ソ連軍', RU, 40, 28)
+        sx, sy = M(44.45, 48.55); tag(cam, dr, sx, sy, 'ソ連軍', RU, -56, 28)
     if far and S('adv') <= t < S('ura') - 0.2:
-        x, y, hd = route_pos(G6, g6); tag_leader(cam, dr, x, y, 'B軍集団 第6軍', DE, -30, -80, 28)
-    if far and S('ura') <= t < E('sur') + 0.3:
+        x, y, hd = route_pos(G6, g6); tag_leader(cam, dr, x, y, 'B軍集団 第6軍', DE, 25, -85, 28)
+    if far and lerp(S('ura'), E('ura'), 0.55) <= t < lerp(S('sur'), E('sur'), 0.6):
         tag(cam, dr, RING_C[0], RING_C[1] + RING_R[1] * 0.2, '包囲された枢軸軍', DE, 70, 28)
-        if t < E('ura'): tag(cam, dr, *URA_N[1], 'ソ連軍の反攻', RU, -44, 26)
+    if far and S('ura') <= t < E('ura'): tag(cam, dr, *URA_N[1], 'ソ連軍の反攻', RU, -44, 26)
     if far and S('rel') <= t < S('sur'):
         tag(cam, dr, *RELIEF[1], '救援作戦（失敗）', DE, 52, 26)
         tag(cam, dr, *AIR[1], '空輸', DE, -46, 26)
-    legend(dr)
+    lk = 1.0 - sm((t - (S('res') - 0.2)) / 0.8)
+    if lk > 0.01:
+        lg = Image.new('RGBA', (W, H), (0, 0, 0, 0)); legend(ImageDraw.Draw(lg))
+        if lk < 0.999: lg.putalpha(lg.getchannel('A').point(lambda v: int(v * lk)))
+        img = Image.alpha_composite(img.convert('RGBA'), lg)
     img = overlays(sc, t, img, cam)
     return img
 
