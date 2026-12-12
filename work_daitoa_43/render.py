@@ -16,7 +16,8 @@ def F(sz):
 # ---------- 色 ----------
 SEA_TOP, SEA_BOT = (12, 28, 52), (22, 70, 96)
 LAND_TOP, LAND_SIDE, LAND_LINE = (92, 112, 86), (52, 66, 52), (150, 170, 130)
-JP, US = (226, 84, 66), (84, 144, 236)   # 日本=朱 / 米=青（国名ラベルでも区別）
+JP, US = (226, 84, 66), (84, 144, 236)   # 艦艇・ラベルの色：日本=朱 / 米=青（国名ラベルでも区別）
+C_JP, C_US = (150, 88, 76), (84, 110, 150)   # 支配地域の色：日本側=朱系 / 米軍側=青系（彩度を抑えた中立的な色。旗や国籍マークは使わない）
 GOLD = (255, 214, 102)
 def mix(a, b, t): return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
 def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
@@ -38,6 +39,28 @@ LAND = {
  'kyushu': [(129.8,33.5),(131.8,33.6),(131.5,31.5),(130.3,31.0),(129.7,32.2)],
  'honshu': [(130.8,34.0),(132.5,34.3),(134.5,34.4),(135.6,34.6),(136.0,36.0),(133.0,35.6),(131.0,34.5)],
 }
+# 1944年10月時点の支配（略図）。島ごとの保持者。レイテ島は10/20の上陸で東海岸に米軍の上陸地域ができる（BEACH）。
+# 日本側＝占領地を含む（フィリピン・ボルネオ北部＝1941〜42年に占領／台湾・九州・本州＝日本の領土）。支配は点と線が中心で、ゲリラ活動などで実際は地域により異なる。
+HOLDER = {'luzon':'JP','mindoro':'JP','panay':'JP','negros':'JP','cebu':'JP','bohol':'JP','samar':'JP','leyte':'JP','mindanao':'JP',
+          'palawan':'JP','borneo':'JP','taiwan':'JP','kyushu':'JP','honshu':'JP'}
+def clip_half(pts, a, b, c):
+    """多角形を半平面 a*x+b*y+c>=0 で切り取る（Sutherland–Hodgman）"""
+    out = []
+    for i in range(len(pts)):
+        p, q = pts[i], pts[(i + 1) % len(pts)]
+        fp, fq = a * p[0] + b * p[1] + c, a * q[0] + b * q[1] + c
+        if fp >= 0: out.append(p)
+        if (fp >= 0) != (fq >= 0):
+            u = fp / (fp - fq); out.append((p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u))
+    return out
+def _beach():
+    pts = LAND['leyte']
+    pts = clip_half(pts, 0, -1, 11.30)                      # 北端：緯度11.30度（タクロバンの少し北）
+    pts = clip_half(pts, 0, 1, -10.85)                      # 南端：緯度10.85度（ドラッグの少し南）
+    return clip_half(pts, 0.65, 0.10, -(0.65 * 124.70 + 0.10 * 11.35))   # 東海岸から約0.2度の沿岸部（北のタクロバン〜南のドラッグ）
+BEACH = _beach()
+# レイテ湾（米第7艦隊が上陸支援のため展開した海域）。境界は略図。ほかの海域は支配の境界を確認できないので塗らない。
+GULF = [(125.05,11.30),(125.5,11.35),(125.95,11.15),(126.2,10.7),(126.1,10.2),(125.7,9.95),(125.3,9.95),(125.05,10.4),(124.95,10.9)]
 LABELS = [('luzon','ルソン島',121.3,16.4),('samar','サマール島',124.95,12.0),('leyte','レイテ島',124.55,10.7),
           ('mindanao','ミンダナオ島',124.2,7.6),('palawan','パラワン島',118.6,9.4),('borneo','ボルネオ島',115.6,3.2),
           ('taiwan','台湾',120.9,23.2),('kyushu','九州',130.7,32.6)]
@@ -72,19 +95,53 @@ def chip(dr, xy, s, size, color, anchor='mm'):
     dr.rounded_rectangle((bb[0]-pad, bb[1]-pad//2-2, bb[2]+pad, bb[3]+pad//2+2), 12, fill=(10,20,36), outline=color, width=3)
     dr.text(xy, s, font=f, fill=(255,255,255), anchor=anchor)
 
+def chip2(dr, xy, s1, s2, size, color):
+    """2行の名札：上＝部隊の通称、下＝正式な部隊名（小さめ）"""
+    f1, f2 = F(size), F(max(18, size - 6))
+    w = max(dr.textlength(s1, font=f1), dr.textlength(s2, font=f2)); h = size + max(18, size - 6) + 14
+    x, y = xy
+    dr.rounded_rectangle((x - w / 2 - 12, y - h / 2 - 4, x + w / 2 + 12, y + h / 2 + 4), 12, fill=(10, 20, 36), outline=color, width=3)
+    dr.text((x, y - h / 2 + size / 2 + 5), s1, font=f1, fill=(255, 255, 255), anchor='mm')
+    dr.text((x, y + h / 2 - max(18, size - 6) / 2 - 5), s2, font=f2, fill=(205, 218, 232), anchor='mm')
+
 def poly_pts(cam, pts, z=0.0):
     out = [cam.p(x, y, z) for x, y in pts]
     return None if any(o is None for o in out) else [(o[0], o[1]) for o in out]
 
-def draw_land(dr, cam, h=0.22):
+def draw_land(dr, cam, h=0.22, bp=0.0):
     for name, pts in LAND.items():
         top = poly_pts(cam, pts, h); base = poly_pts(cam, pts, 0.0)
         if not top: continue
+        col = C_JP if HOLDER.get(name, 'JP') == 'JP' else C_US     # 島ごとの色（日本側=朱系／米軍側=青系）
+        side = mix(col, (10, 14, 20), 0.55)
         n = len(pts)
         for i in range(n):
             j = (i + 1) % n
-            dr.polygon([base[i], base[j], top[j], top[i]], fill=LAND_SIDE)
-        dr.polygon(top, fill=LAND_TOP, outline=LAND_LINE)
+            dr.polygon([base[i], base[j], top[j], top[i]], fill=side)
+        dr.polygon(top, fill=col, outline=LAND_LINE)
+        if name == 'leyte' and bp > 0.01:                          # 10月20日の上陸：東海岸の上陸地域だけ米軍側の色になる
+            bt = poly_pts(cam, BEACH, h + 0.004)
+            if bt: dr.polygon(bt, fill=mix(C_JP, C_US, bp), outline=mix(LAND_LINE, (235, 235, 235), 0.5))
+
+def dashed_poly(dr, cam, pts, color, z=0.02, width=4, dash=20):
+    """多角形の縁を破線で描く（海域の境界は略図であることを示す）"""
+    sp = [cam.p(x, y, z) for x, y in pts]
+    if any(q is None for q in sp): return
+    for i in range(len(sp)):
+        a, b = sp[i], sp[(i + 1) % len(sp)]
+        d = math.hypot(b[0] - a[0], b[1] - a[1]); k = max(1, int(d // dash))
+        for m in range(k):
+            t0, t1 = m / k, (m + 0.55) / k
+            dr.line([(lerp(a[0], b[0], t0), lerp(a[1], b[1], t0)), (lerp(a[0], b[0], t1), lerp(a[1], b[1], t1))], fill=color, width=width)
+
+def draw_sea_zone(img, cam, a):
+    """海域の色（半透明）。a=濃さ0..1。島より下の層に描く"""
+    sp = poly_pts(cam, GULF, 0.01)
+    if not sp or a <= 0.01: return img
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    d.polygon(sp, fill=C_US + (int(115 * a),))
+    dashed_poly(d, cam, GULF, (150, 180, 230, int(235 * a)), 0.01, 4, 20)
+    return Image.alpha_composite(img.convert('RGBA'), lay).convert('RGB')
 
 def draw_grid(dr, cam):
     col = mix(SEA_BOT, (120, 170, 200), 0.18)
@@ -243,7 +300,11 @@ def render(sc, t):
     # 海のグラデーション
     img.paste(Image.fromarray(BG), (0, 0))
     dr = ImageDraw.Draw(img)
-    draw_grid(dr, cam); draw_land(dr, cam)
+    bp = sm((t - lerp(sc.S('bg'), sc.E('bg'), 0.6)) / 1.2)       # 10月20日の上陸：「上陸します」のあたりで上陸地域が米軍側の色になる
+    gz = sm((t - sc.S('bg')) / 1.0)                               # レイテ湾（米第7艦隊の展開海域）の色
+    draw_grid(dr, cam)
+    img = draw_sea_zone(img, cam, gz); dr = ImageDraw.Draw(img)
+    draw_land(dr, cam, bp=bp)
     for key, nm, lon, lat in LABELS:
         q = cam.p(lon, lat, 0.25)
         if q and cam.d < 22: text(dr, q[:2], nm, 30, (230, 240, 220), sw=3)
@@ -292,22 +353,62 @@ def render(sc, t):
     def tag(lon, lat, s, col, dy=-34, size=30):
         q = cam.p(lon, lat, 0.6)
         if q: chip(dr, (q[0], q[1] + dy), s, size, col)
+    def tagl(lon, lat, s1, s2, col, dx, dy, size=28):          # 部隊から引き出し線を伸ばした名札（上＝通称、下＝正式な部隊名）
+        q = cam.p(lon, lat, 0.5)
+        if not q: return
+        if q[1] + dy > 1190: dy = -abs(dy)                      # 画面の下（凡例・字幕の近く）では名札を上側に出す
+        if q[1] + dy < 350: dy = abs(dy)                        # 画面の上（タイトル枠の近く）では名札を下側に出す
+        c = (q[0] + dx, q[1] + dy)
+        dr.line([(q[0], q[1]), c], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), c], fill=(246, 238, 208), width=3)
+        dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(246, 238, 208), outline=(18, 22, 30), width=2)
+        chip2(dr, c, s1, s2, size, col)
     pl0, ev0, qi0 = sc.S('plan') - 0.2, sc.S('ev'), sc.S('qi')
-    if sc.S('bg') <= t < ev0: tag(125.55, 10.55, '米第7艦隊（上陸支援）', US, 54, 28)
+    if sc.S('bg') <= t < ev0: tagl(125.55, 10.55, '米第7艦隊', '上陸支援・レイテ湾', US, 120, 76, 26)
     if pl0 <= t < ev0 + 1.0:
-        tag(ox, oy, '小沢艦隊（おとり）', JP, -52, 28)
-        tag(hx, hy, '米第3艦隊', US, -48, 26)
-    if pl0 <= t < sc.S('res') - 0.2: tag(kx, ky, '栗田艦隊', JP, -52, 30)
-    if pl0 <= t < sc.E('q') and ns <= 0.1: tag(nx, ny, '西村艦隊', JP, 44, 28)
-    if ev0 <= t < sc.E('ev') + 1.0 and ms > 0.05: tag(kx - 0.45 * math.cos(kh), ky, '戦艦武蔵が沈没', (255, 235, 120), 56, 28)
+        tagl(ox, oy, '小沢艦隊（おとり）', '機動部隊本隊', JP, 0, -78, 26)
+        tagl(hx, hy, '米第3艦隊', '第38任務部隊', US, -75, -74, 24)
+    kdx, kdy = (165, -8) if ev0 - 0.2 <= t < sc.E('ev') + 0.4 else (60, -80)         # 武蔵の写真カード・沈没ラベルと重ならない位置に動かす
+    if pl0 <= t < sc.S('res') - 0.2: tagl(kx, ky, '栗田艦隊', '第一遊撃部隊', JP, kdx, kdy, 28)
+    if pl0 <= t < sc.E('q') and ns <= 0.1: tagl(nx, ny, '西村艦隊', '第一遊撃部隊 第三部隊', JP, 0, 72, 26)
+    if ev0 <= t < sc.E('ev') + 0.3 and ms > 0.05: tag(kx - 0.45 * math.cos(kh), ky, '戦艦武蔵が沈没', (255, 235, 120), 56, 28)
     if qi0 <= t < sc.E('q') + 1.5 and ns > 0.1: tag(nx - 0.5, ny, '西村艦隊の大半が沈没', (255, 235, 120), 80, 28)
-    if sc.S('sam') <= t < sc.S('res'): tag(126.55, 11.3, '米護衛空母の部隊', US, 64, 26)
+    if sc.S('sam') <= t < sc.S('res'): tagl(126.55, 11.3, '米護衛空母の部隊', 'タフィ3（第7艦隊）', US, 0, 84, 24)
+    # 凡例（結果パネルが出るときにいっしょにフェードアウトする）
+    lk = 1.0 - sm((t - (sc.S('res') - 0.2)) / 0.8)
+    if lk > 0.01 and t > 0.4:
+        lg = Image.new('RGBA', (W, H), (0, 0, 0, 0)); legend(ImageDraw.Draw(lg), gz)
+        if lk < 0.999: lg.putalpha(lg.getchannel('A').point(lambda v: int(v * lk)))
+        img = Image.alpha_composite(img.convert('RGBA'), lg).convert('RGB')
     # 暗幕 + 数字パネル / 次回予告
     dr2 = ImageDraw.Draw(img)
     if t >= sc.S('res') - 0.3 and t < sc.S('next') - 0.2:
         pass
     img = overlays(sc, t, img, cam)
     return img
+
+def legend(dr, gz=1.0):
+    """左下の凡例（色の意味）。米側の2行は、米軍が現れるまで（gz）薄く"""
+    x0, y0 = 50, 1268
+    dr.rounded_rectangle((x0, y0, x0 + 590, y0 + (122 if gz > 0.03 else 50)), 14, fill=(8, 16, 30), outline=(110, 150, 190), width=2)   # 米側の行が出ると枠が広がる
+    yy = y0 + 25
+    dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_JP, outline=(235, 235, 235), width=2)
+    dr.text((x0 + 66, yy), '日本側の支配地域（占領地を含む）', font=F(27), fill=(255, 255, 255), anchor='lm')
+    if gz > 0.03:
+        al = int(255 * gz)
+        yy = y0 + 25 + 36
+        dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_US + (al,), outline=(235, 235, 235, al), width=2)
+        dr.text((x0 + 66, yy), '米軍側の支配地域（上陸地域・略図）', font=F(27), fill=(255, 255, 255, al), anchor='lm')
+        yy = y0 + 25 + 72
+        dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_US + (int(110 * gz),))
+        for xx in range(x0 + 18, x0 + 50, 10):
+            dr.line([(xx, yy - 13), (min(xx + 6, x0 + 50), yy - 13)], fill=(150, 180, 230, al), width=3)
+            dr.line([(xx, yy + 13), (min(xx + 6, x0 + 50), yy + 13)], fill=(150, 180, 230, al), width=3)
+        dr.text((x0 + 66, yy), '米艦隊の展開海域（レイテ湾・略図）', font=F(27), fill=(255, 255, 255, al), anchor='lm')
+
+def fit_font(s, size, maxw, lo=22):
+    mdr = ImageDraw.Draw(Image.new('RGB', (4, 4)))
+    while size > lo and mdr.textlength(s, font=F(size)) > maxw: size -= 2
+    return size
 
 BG = None
 def make_bg():
@@ -388,7 +489,8 @@ def photo_cards(sc, t, img):
         fs = 34
         while fs > 24 and ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['caption'], font=F(fs)) > mx - 56: fs -= 2
         cw_ = ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['caption'], font=F(fs))
-        cr_ = ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['credit'], font=F(22))
+        crfs = fit_font(c['credit'], 22, mx - 56, 17)                    # 出典の行が長いときは文字を縮めて枠内に収める
+        cr_ = ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(c['credit'], font=F(crfs))
         bw = int(min(mx, max(dw + 24, 620, cw_ + 56, cr_ + 56)))
         total_h = dh + cap_h + 24
         x0 = (W - bw) // 2; y0 = int(870 - total_h / 2 + (1 - op) * 24)
@@ -399,7 +501,7 @@ def photo_cards(sc, t, img):
         d = ImageDraw.Draw(ov)
         d.rectangle(((W - dw) // 2 - 1, y0 + 11, (W + dw) // 2, y0 + 12 + dh), outline=(60, 56, 48, 255), width=2)
         d.text((W // 2, y0 + 12 + dh + 36), c['caption'], font=F(fs), fill=(24, 22, 18, 255), anchor='mm')
-        d.text((W // 2, y0 + 12 + dh + 80), c['credit'], font=F(22), fill=(96, 90, 80, 255), anchor='mm')
+        d.text((W // 2, y0 + 12 + dh + 80), c['credit'], font=F(crfs), fill=(96, 90, 80, 255), anchor='mm')
         if op < 1: ov.putalpha(ov.getchannel('A').point(lambda v: int(v * op)))
         img = Image.alpha_composite(img, ov)
     return img
@@ -479,6 +581,15 @@ def overlays(sc, t, img, cam):
         d.rounded_rectangle((bb[0] - 18, bb[1] - 8, bb[2] + 18, bb[3] + 8), 14, fill=(12, 24, 44, 220), outline=(255, 214, 102, 255), width=2)
         d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
     img = Image.alpha_composite(img, ov)
+    # 動画の最初の注意書き（歴史の解説であること）
+    if getattr(sc, 'notice_open', ''):
+        k = min(sm((t - 0.2) / 0.4), 1 - sm((t - (sc.S('bg') - 0.4)) / 0.4))
+        if k > 0.01:
+            ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+            fs = fit_font(sc.notice_open, 30, W - 200)
+            d.rounded_rectangle((60, 400, W - 60, 480), 16, fill=(40, 30, 10, int(225 * k)), outline=(255, 214, 102, int(255 * k)), width=3)
+            d.text((W // 2, 440), sc.notice_open, font=F(max(26, fs - 4)), fill=(255, 240, 205, int(255 * k)), anchor='mm')
+            img = Image.alpha_composite(img, ov)
     img = photo_cards(sc, t, img)        # 写真カード（字幕・結果パネルより下の層）
     img = pin_cards(sc, t, img, cam)     # 人物の小さな写真（艦隊に付いて動く）
     # 数字パネル（結果）
@@ -521,21 +632,27 @@ def draw_sub(img, line, s):
 RESULT = None
 def result_panel(sc, t, img):
     a = sm((t - (sc.S('res') - 0.2)) / 0.8)
-    b = 1 - sm((t - (sc.S('next') - 0.3)) / 0.6)
-    k = a * b
-    if k <= 0.01: return img
+    kb = a * (1 - sm((t - (sc.S('next') + 0.15)) / 0.3))      # 背景：次回予告の板が出そろうまで残す
+    k = a * (1 - sm((t - (sc.S('next') - 0.35)) / 0.3))       # 棒グラフ・文字：次回予告が出る前に消す（重ならないように）
+    if kb <= 0.01: return img
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(215 * k)))
-    items = sc.result_items
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(228 * kb)))
+    if k <= 0.01: return Image.alpha_composite(img, ov)
+    items = sc.result_items                  # (名前, 隻数, 'JP'|'US')。日本側と米側を同じ縮尺で並べる
     cam = Cam(0, 0.6, 11.5, 36); cam.cy = H * 0.50
     d2 = ImageDraw.Draw(ov)
-    d2.text((W // 2, 520), '日本側の沈没艦（資料により差あり）', font=F(40), fill=(255, 255, 255, int(255 * k)), anchor='mm')
-    n = len(items)
-    for i, (nm, cnt) in enumerate(items):
-        grow = sm((t - sc.S('res') - 0.3 - 0.35 * i) / 0.9) * k
-        x = (i - (n - 1) / 2) * 1.32
-        hgt = cnt * 0.32 * grow
-        faces = box_faces(x, 0, 0, 0.82, 0.82, max(0.02, hgt), 0)
+    d2.text((W // 2, 520), sc.result_title, font=F(fit_font(sc.result_title, 40, W - 100, 28)), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+    n = len(items); sp, gap = 1.12, 0.7
+    n_jp = sum(1 for it in items if it[2] == 'JP')
+    total = (n - 1) * sp + gap
+    COL = {'JP': JP, 'US': US}
+    grp = {'JP': [], 'US': []}
+    for i, (nm, cnt, g) in enumerate(items):
+        grow = sm((t - sc.S('res') - 0.3 - 0.3 * i) / 0.9) * k
+        x = -total / 2 + i * sp + (gap if i >= n_jp else 0.0)
+        grp[g].append(x)
+        hgt = cnt * 0.30 * grow
+        faces = box_faces(x, 0, 0, 0.7, 0.7, max(0.02, hgt), 0)
         its = []
         for f in faces:
             pr = [cam.p(*q) for q in f]
@@ -543,26 +660,42 @@ def result_panel(sc, t, img):
             its.append((sum(q[2] for q in pr) / 4, [(q[0], q[1]) for q in pr], shade(f)))
         its.sort(key=lambda z: -z[0])
         for _, pts, sh in its:
-            c = tuple(min(255, int(JP[j] * (0.45 + 0.75 * sh))) for j in range(3)) + (int(255 * k),)
+            c = tuple(min(255, int(COL[g][j] * (0.45 + 0.75 * sh))) for j in range(3)) + (int(255 * k),)
             d2.polygon(pts, fill=c, outline=(20, 8, 8, int(255 * k)))
         q = cam.p(x, 0, max(0.02, hgt))
-        if q: d2.text((q[0], q[1] - 34), f'{cnt}隻' if cnt else '', font=F(46), fill=(255, 226, 140, int(255 * k)), anchor='mm')
-        q0 = cam.p(x, -0.9, 0)
-        if q0: d2.text((q0[0], q0[1] + 36), nm, font=F(36), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+        if q: d2.text((q[0], q[1] - 32), f'{cnt}隻' if cnt else '', font=F(40), fill=(255, 226, 140, int(255 * k)), anchor='mm')
+        q0 = cam.p(x, -0.8, 0)
+        if q0:
+            for r_i, r_ in enumerate(nm.split('\n')):
+                d2.text((q0[0], q0[1] + 32 + 34 * r_i), r_, font=F(30), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+    for g, lab in (('JP', '日本側 計%d隻'), ('US', '米側 計%d隻')):
+        if not grp[g]: continue
+        tot = sum(it[1] for it in items if it[2] == g)
+        xm = (grp[g][0] + grp[g][-1]) / 2; q0 = cam.p(xm, -0.8, 0)
+        if q0: d2.text((q0[0], q0[1] + 130), lab % tot, font=F(38), fill=COL[g] + (int(255 * k),), anchor='mm', stroke_width=2, stroke_fill=(8, 14, 26, int(255 * k)))
+    if getattr(sc, 'result_note', ''):
+        rows = sc.result_note.split('\n')
+        for r_i, r_ in enumerate(rows):
+            d2.text((W // 2, 1290 + 40 * r_i), r_, font=F(fit_font(r_, 30, W - 120, 22)), fill=(210, 222, 236, int(255 * k)), anchor='mm')
     return Image.alpha_composite(img, ov)
 
 def next_card(sc, t, img):
-    a = sm((t - (sc.S('next') - 0.2)) / 0.7)
+    a = sm((t - (sc.S('next') - 0.1)) / 0.55)
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(225 * a)))
-    d.rounded_rectangle((90, 640, W - 90, 1060), 30, fill=(10, 22, 42, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=5)
-    d.text((W // 2, 720), '次回予告（来週金曜）', font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
-    d.text((W // 2, 830), '第44回', font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
-    d.text((W // 2, 950), sc.next_title, font=F(74), fill=(255, 255, 255, int(255 * a)), anchor='mm')
-    if getattr(sc, 'credit', ''):
-        d.text((W // 2, 1130), sc.credit, font=F(34), fill=(200, 215, 230, int(255 * a)), anchor='mm')
-    if getattr(sc, 'credit2', '') and sc.cards:
-        d.text((W // 2, 1190), sc.credit2, font=F(28), fill=(200, 215, 230, int(255 * a)), anchor='mm')
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(232 * a)))
+    d.rounded_rectangle((90, 600, W - 90, 1000), 30, fill=(10, 22, 42, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=5)
+    d.text((W // 2, 680), '次回予告（来週金曜）', font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
+    d.text((W // 2, 780), '第44回', font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
+    d.text((W // 2, 890), sc.next_title, font=F(fit_font(sc.next_title, 74, W - 240)), fill=(255, 255, 255, int(255 * a)), anchor='mm')
+    y = 1080
+    for s_, fs in [(getattr(sc, 'credit', ''), 34), (getattr(sc, 'credit2', '') if sc.cards else '', 28)]:
+        if s_: d.text((W // 2, y), s_, font=F(fs), fill=(200, 215, 230, int(255 * a)), anchor='mm'); y += 56
+    nc = getattr(sc, 'notice_close', '')
+    if nc:                                               # 動画の最後の注意書き
+        rows = [r for r in nc.split('\n')]
+        d.rounded_rectangle((50, y + 10, W - 50, y + 30 + 52 * len(rows)), 16, fill=(40, 30, 10, int(230 * a)), outline=(255, 214, 102, int(255 * a)), width=3)
+        for k_, r in enumerate(rows):
+            d.text((W // 2, y + 44 + 52 * k_), r, font=F(fit_font(r, 30, W - 130, 28)), fill=(255, 240, 205, int(255 * a)), anchor='mm')
     return Image.alpha_composite(img, ov)
 
 # ---------- メイン ----------
@@ -572,6 +705,8 @@ def build_scenario(lines_path, timings_path):
     sc = Scenario(lines, tm)
     sc.roles = meta['roles']
     sc.result_items = [tuple(x) for x in meta['result_items']]
+    sc.result_title = meta.get('result_title', '沈没した艦艇（資料により差あり）'); sc.result_note = meta.get('result_note', '')
+    sc.notice_open = meta.get('notice_open', ''); sc.notice_close = meta.get('notice_close', '')
     sc.next_title = meta['next_title']
     sc.credit = meta.get('credit', '')
     sc.credit2 = meta.get('credit2', '')
