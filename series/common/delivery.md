@@ -25,6 +25,7 @@
   1. 完成した MP4 を、ASCII のファイル名（例：`PFX_{N:02d}.mp4`。100MB以下）にして、公開リポジトリ kawaharagai202526-sudo/syumire-syonn の専用ブランチ `posting/PFX-{N:02d}` に push する（このセッションで GitHub に push できる手段がある場合だけ。無ければ投稿せず報告する）。公開URLは `https://raw.githubusercontent.com/kawaharagai202526-sudo/syumire-syonn/posting/PFX-{N:02d}/PFX_{N:02d}.mp4`（push 後に `curl -I` で 200 を確認する）。作業ツリーに触れずに push するには `state.py` と同じく一時インデックスを使うか、別のクローン（`git clone --depth 1 -b main … /tmp/post && cd /tmp/post && git checkout -b posting/PFX-NN && cp … && git add && git commit && git push -u origin posting/PFX-NN`）で行う。
   2. `get_connectors` で youtube のアカウントIDを確認し、`execute_action`（connector=youtube、action=upload_video）で、`video_url`＝上のURL、`title`＝「シリーズのタイトル表記 第N回：（テーマ名）」（100字以内）、`description`＝概要欄の本文（5000字以内。音声クレジットを含む）、`made_for_kids`=false、`privacy_status`=`private`（非公開。2026-12-17 の見直しでユーザーが変えるまで非公開のままにする。勝手に限定公開や公開にしない）でアップロードする。
   3. 返ってきた動画IDとURLを最終報告に書く。
+- **未確認の注意（説明欄の長さ）**：YouTube Data API の説明欄の上限は、画面（Studio）の「5000字」と違い、**5000バイト**とされている可能性がある（前回の監査で指摘。未確認）。日本語は UTF-8 で1字3バイトなので、約4900字の概要欄は約1.2万バイトになる。投稿の前に `python3 -c "print(len(open('description.txt',encoding='utf-8').read().encode('utf-8')))"` でバイト数を測り、5000バイトを超えるなら、勝手に短縮して投稿せず、「説明欄の長さの制限に当たる可能性があるため投稿しなかった」と最終報告に書いて、ユーザーの判断を仰ぐ（提出のファイルには完全版を送る）。5000バイト以内なら、そのまま投稿する。
 - 失敗したときは再試行せず、原因（1日1本の上限、取得エラー、push できない、など）を最終報告に書く。投稿が失敗しても、4-1 の提出は必ず行う。
 - 完了報告の最後に、実際に投稿したか（動画ID・URL・公開設定）、投稿しなかった場合はその理由を、必ず書く。
 

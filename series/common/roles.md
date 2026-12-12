@@ -34,7 +34,7 @@ Opus の監査（3班とも）は省略せず、リーダー自身の確認で�
   1. `python3 series/tools/state.py mark SERIES N STEP`（完了の記録）
   2. `python3 series/tools/state.py save SERIES N "メッセージ"`（`wip/{series}-{NN}` ブランチへ保存）
   を行う。保存してよいブランチは `wip/*` と、投稿用の `posting/*` だけ。`main` や他のブランチへは push しない。
-- フレーム画像・mp4 などの大きい中間ファイルは保存されない（`state.py` が除外する）。
+- フレーム画像・mp4 などの大きい中間ファイルは保存されない（`state.py` が除外する）。保存できなかったとき（push に失敗）は、`flow.md` の「一括モード」に切り替える。
 - 最終報告に書く材料（監査で直した点、言語監査の結果、確認できなかった点など）は、その場で `state.py note` に書き溜める。後半ジョブが全体の報告を書くときに使う。
 
 ## 利用上限（HTTP 429、"usage limit"）に達したとき

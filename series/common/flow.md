@@ -13,6 +13,8 @@
    - `status` が `before_start` → 「開始前」とだけ報告して終了。`finished` → 「全◯本のシリーズが完了した」と報告して終了。
    - `existing_wip` が true（この回の保存がすでにある）→ 新規に始めず、後半ジョブの手順（下記の 0〜）で `resume` から続ける。
 1. **準備**：`state.py init SERIES N`。`sh series/tools/setup_tts.sh`（AquesTalk。失敗したら `env.md` の代用手順）。`env.md` に従い、参照用の実例（`work_daitoa_43`・`work_germany_33`）を取り出す。
+   - **保存の動作確認**：init の直後に `state.py save SERIES N "開始"` を実行する。push に失敗したとき（認証・ネットワークなど。定期ジョブから `wip/*` へ push できるかは、まだ実機で確認されていない）は **一括モード**にする：後半の手順（下の「後半ジョブ」の 1〜6）も同じセッションで続けて行い、以後 `save` は試さない（エラーなら無視）。最終報告に「保存できなかったため一括モードで実行した」と原因つきで書く。後半ジョブは `resume` で何も見つからず、終了する。上限で止まったときの救済ができない点も報告に書く。
+   - **リポジトリが作業環境に無いとき**：`mcp__claude-code-remote__add_repo`（owner=kawaharagai202526-sudo、repo=syumire-syonn、access=push）で追加してから clone する。追加できなければ、読み取りだけの clone（`git clone https://github.com/kawaharagai202526-sudo/syumire-syonn`）で進め、`save` は一括モードの扱いにする。
 2. **[s1.research]** ネタ作り班 Haiku：`team-research.md` の「Haiku」→ `work_SERIES_NN/research.md`。
 3. **[s1.script]** ネタ作り班 Sonnet：`team-research.md` の「Sonnet」→ `script.md`（60秒の台本）。
 4. **[s1.audit_script]** ネタ作り班 Opus 監査（最大3ラウンド、言語監査を含む）。指摘は Sonnet が直す。
