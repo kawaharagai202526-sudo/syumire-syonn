@@ -1,0 +1,41 @@
+# 前半・後半の流れ
+
+1回の制作を2つのジョブに分ける（5時間の利用枠に収めるため）。
+- **前半ジョブ（stage=1）**：毎週 金曜（大東亜戦争）／土曜（WW2ドイツ）の23:00 JST。調査・台本・音声・概要欄の下書きまで。
+- **後半ジョブ（stage=2）**：翌日の 04:30 JST（利用枠のリセット後）。映像・監査・提出・投稿。前半の続きを `wip/{series}-{NN}` から取り出して行う。後半は「保存された未完了の作業を続ける」ジョブなので、前半が途中で止まっていたときもここから続ける。
+
+回の番号 N は前半ジョブが日付で決める。後半ジョブは日付ではなく、保存（`state.py resume`）から N を知る。
+各ステップの後は、必ず `state.py mark` → `state.py save`（`roles.md`）。以下、`SERIES`＝series の値、`NN`＝N の2桁。
+
+## 前半ジョブ（stage=1）
+
+0. **N の決定**：`python3 series/tools/state.py n SERIES`。
+   - `status` が `before_start` → 「開始前」とだけ報告して終了。`finished` → 「全◯本のシリーズが完了した」と報告して終了。
+   - `existing_wip` が true（この回の保存がすでにある）→ 新規に始めず、後半ジョブの手順（下記の 0〜）で `resume` から続ける。
+1. **準備**：`state.py init SERIES N`。`sh series/tools/setup_tts.sh`（AquesTalk。失敗したら `env.md` の代用手順）。`env.md` に従い、参照用の実例（`work_daitoa_43`・`work_germany_33`）を取り出す。
+2. **[s1.research]** ネタ作り班 Haiku：`team-research.md` の「Haiku」→ `work_SERIES_NN/research.md`。
+3. **[s1.script]** ネタ作り班 Sonnet：`team-research.md` の「Sonnet」→ `script.md`（60秒の台本）。
+4. **[s1.audit_script]** ネタ作り班 Opus 監査（最大3ラウンド、言語監査を含む）。指摘は Sonnet が直す。
+5. **[s1.lines]** 作成班 Haiku：`lines.json` とシーン別タイムライン（`team-build.md` の「Haiku」）。
+6. **[s1.audio]** 作成班 Sonnet：音声（`audio/`、`out/voice.wav`、`out/timings.json`。55〜62秒）。音声記号列の確認もここで行う（`team-build.md`）。
+7. **[s1.refs]** 概要欄班 Haiku：参考資料一覧とタイムスタンプ（`team-description.md`）。
+8. **[s1.description]** 概要欄班 Sonnet：概要欄の下書き（`description.txt`）。地図の注記・使用写真の欄は、映像が完成するまで「予定」と書いておく。
+9. **[s1.audit_description]** 概要欄班 Opus 監査（前半の分：最大2ラウンド。URL・書誌・台本との対応・言語監査）。
+10. **前半の締め**：`state.py stage SERIES N 1_done` → `save`。読み上げ台本（`make_script_txt.py` の形式）と概要欄（下書き）を SendUserFile（status: proactive）で送る（ファイル名に「_仮」を付ける）。
+11. **前半の報告**：最終返信に短く（テーマ名、台本の字幕全文、監査の結果と未解決の指摘、次の手順は後半ジョブ）。報告材料は `state.py note` に書き残す。
+
+## 後半ジョブ（stage=2）
+
+0. **再開**：`python3 series/tools/state.py resume SERIES`。
+   - `found` が false → 「再開するものなし（または完了済み）」と報告して終了。
+   - true → `path` に作業ディレクトリが復元される。`done_steps` を見て、**未完了のステップから**続ける。`stage` が `1_running` なら前半の残りのステップ（上の 2〜10）から。
+   - あわせて `setup_tts.sh` と `env.md` の参照用の実例の取り出しを行う（前半と同じ）。
+1. **[s2.build]** 作成班 Sonnet：映像を作る（写真の取得と確認、地図、字幕、注意書き、結果パネル。`team-build.md`）。最初に完成したら、**監査の前に**仮版を SendUserFile（status: proactive）で送る（ファイル名に「_仮」）。
+2. **[s2.audit_video]** 作成班 Opus 監査（最大3ラウンド）。先に `check_video.py` を走らせて結果を渡す。指摘は Sonnet が直し、作り直す。
+3. **[s2.desc_final]** 概要欄班：Sonnet が、地図の注記・使用写真・タイムスタンプを完成動画に合わせて更新 → Opus の最終ラウンド（映像との一致と言語監査）。
+4. **[s2.deliver]** 提出（`delivery.md` の 4-1）。
+5. **[s2.post]** 投稿（`delivery.md` の 4-2。条件を満たすときだけ）。
+6. **[s2.report]** `state.py stage SERIES N done` → `save`。全体の最終報告（`delivery.md` の 4-3。前半の `state.py note` も使う）。
+
+## 手動での再実行
+ユーザーが後半ジョブ（stage=2）を手動で再実行したときも、同じ手順で、保存の続きから進む。
