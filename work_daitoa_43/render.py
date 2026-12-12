@@ -353,12 +353,24 @@ def render(sc, t):
     def tag(lon, lat, s, col, dy=-34, size=30):
         q = cam.p(lon, lat, 0.6)
         if q: chip(dr, (q[0], q[1] + dy), s, size, col)
-    def tagl(lon, lat, s1, s2, col, dx, dy, size=28):          # 部隊から引き出し線を伸ばした名札（上＝通称、下＝正式な部隊名）
+    placed = []                                                 # すでに置いた名札の矩形（名札どうしを重ねないため）
+    def lab_rect(c, s1, s2, size):
+        f1, f2 = F(size), F(max(18, size - 6))
+        w = max(dr.textlength(s1, font=f1), dr.textlength(s2, font=f2)); h = size + max(18, size - 6) + 14
+        return (c[0] - w / 2 - 12, c[1] - h / 2 - 4, c[0] + w / 2 + 12, c[1] + h / 2 + 4)
+    def tagl(lon, lat, s1, s2, col, dx, dy, size=28, alts=()):  # 部隊から引き出し線を伸ばした名札（上＝通称、下＝正式な部隊名）
         q = cam.p(lon, lat, 0.5)
         if not q: return
-        if q[1] + dy > 1190: dy = -abs(dy)                      # 画面の下（凡例・字幕の近く）では名札を上側に出す
-        if q[1] + dy < 350: dy = abs(dy)                        # 画面の上（タイトル枠の近く）では名札を下側に出す
-        c = (q[0] + dx, q[1] + dy)
+        def pos(dx_, dy_):
+            if q[1] + dy_ > 1190: dy_ = -abs(dy_)               # 画面の下（凡例・字幕の近く）では名札を上側に出す
+            if q[1] + dy_ < 470: dy_ = abs(dy_)                 # 画面の上（タイトル枠・日付チップの近く）では名札を下側に出す
+            return (q[0] + dx_, q[1] + dy_)
+        c = pos(dx, dy)
+        for adx, ady in alts:                                   # 先に置いた名札と重なるときは、候補の位置へ動かす
+            r_ = lab_rect(c, s1, s2, size)
+            if not any(not (r_[2] < p_[0] or r_[0] > p_[2] or r_[3] < p_[1] or r_[1] > p_[3]) for p_ in placed): break
+            c = pos(adx, ady)
+        placed.append(lab_rect(c, s1, s2, size))
         dr.line([(q[0], q[1]), c], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), c], fill=(246, 238, 208), width=3)
         dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(246, 238, 208), outline=(18, 22, 30), width=2)
         chip2(dr, c, s1, s2, size, col)
@@ -368,7 +380,8 @@ def render(sc, t):
         tagl(ox, oy, '小沢艦隊（おとり）', '機動部隊本隊', JP, 0, -78, 26)
         tagl(hx, hy, '米第3艦隊', '第38任務部隊', US, -75, -74, 24)
     kdx, kdy = (165, -8) if ev0 - 0.2 <= t < sc.E('ev') + 0.4 else (60, -80)         # 武蔵の写真カード・沈没ラベルと重ならない位置に動かす
-    if pl0 <= t < sc.S('res') - 0.2: tagl(kx, ky, '栗田艦隊', '第一遊撃部隊', JP, kdx, kdy, 28)
+    if t < ev0 - 0.2: kdx, kdy = 110, -175                                            # 計画の段階（ブルネイ）：西村艦隊の名札と重ならないよう右上へ
+    if pl0 <= t < sc.S('res') - 0.2: tagl(kx, ky, '栗田艦隊', '第一遊撃部隊', JP, kdx, kdy, 28, alts=[(-50, -175), (-50, -115)])
     if pl0 <= t < sc.E('q') and ns <= 0.1: tagl(nx, ny, '西村艦隊', '第一遊撃部隊 第三部隊', JP, 0, 72, 26)
     if ev0 <= t < sc.E('ev') + 0.3 and ms > 0.05: tag(kx - 0.45 * math.cos(kh), ky, '戦艦武蔵が沈没', (255, 235, 120), 56, 28)
     if qi0 <= t < sc.E('q') + 1.5 and ns > 0.1: tag(nx - 0.5, ny, '西村艦隊の大半が沈没', (255, 235, 120), 80, 28)
@@ -376,7 +389,7 @@ def render(sc, t):
     # 凡例（結果パネルが出るときにいっしょにフェードアウトする）
     lk = 1.0 - sm((t - (sc.S('res') - 0.2)) / 0.8)
     if lk > 0.01 and t > 0.4:
-        lg = Image.new('RGBA', (W, H), (0, 0, 0, 0)); legend(ImageDraw.Draw(lg), gz)
+        lg = Image.new('RGBA', (W, H), (0, 0, 0, 0)); legend(ImageDraw.Draw(lg), gz, bp)
         if lk < 0.999: lg.putalpha(lg.getchannel('A').point(lambda v: int(v * lk)))
         img = Image.alpha_composite(img.convert('RGBA'), lg).convert('RGB')
     # 暗幕 + 数字パネル / 次回予告
@@ -386,24 +399,27 @@ def render(sc, t):
     img = overlays(sc, t, img, cam)
     return img
 
-def legend(dr, gz=1.0):
-    """左下の凡例（色の意味）。米側の2行は、米軍が現れるまで（gz）薄く"""
+def legend(dr, gz=1.0, bp=1.0):
+    """左下の凡例（色の意味）。米側の行は、その色が地図に出る時刻に合わせて出す（海域=gz、上陸地域=bp）"""
     x0, y0 = 50, 1268
-    dr.rounded_rectangle((x0, y0, x0 + 590, y0 + (122 if gz > 0.03 else 50)), 14, fill=(8, 16, 30), outline=(110, 150, 190), width=2)   # 米側の行が出ると枠が広がる
+    rows = 3 if bp > 0.03 else (2 if gz > 0.03 else 1)
+    dr.rounded_rectangle((x0, y0, x0 + 590, y0 + 50 + 36 * (rows - 1) + (0 if rows == 1 else 0)), 14, fill=(8, 16, 30), outline=(110, 150, 190), width=2)
     yy = y0 + 25
     dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_JP, outline=(235, 235, 235), width=2)
     dr.text((x0 + 66, yy), '日本側の支配地域（占領地を含む）', font=F(27), fill=(255, 255, 255), anchor='lm')
     if gz > 0.03:
         al = int(255 * gz)
         yy = y0 + 25 + 36
-        dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_US + (al,), outline=(235, 235, 235, al), width=2)
-        dr.text((x0 + 66, yy), '米軍側の支配地域（上陸地域・略図）', font=F(27), fill=(255, 255, 255, al), anchor='lm')
-        yy = y0 + 25 + 72
         dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_US + (int(110 * gz),))
         for xx in range(x0 + 18, x0 + 50, 10):
             dr.line([(xx, yy - 13), (min(xx + 6, x0 + 50), yy - 13)], fill=(150, 180, 230, al), width=3)
             dr.line([(xx, yy + 13), (min(xx + 6, x0 + 50), yy + 13)], fill=(150, 180, 230, al), width=3)
         dr.text((x0 + 66, yy), '米艦隊の展開海域（レイテ湾・略図）', font=F(27), fill=(255, 255, 255, al), anchor='lm')
+    if bp > 0.03:
+        al = int(255 * min(1.0, bp * 1.5))
+        yy = y0 + 25 + 72
+        dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=C_US + (al,), outline=(235, 235, 235, al), width=2)
+        dr.text((x0 + 66, yy), '米軍側の支配地域（上陸地域・略図）', font=F(27), fill=(255, 255, 255, al), anchor='lm')
 
 def fit_font(s, size, maxw, lo=22):
     mdr = ImageDraw.Draw(Image.new('RGB', (4, 4)))
@@ -581,17 +597,20 @@ def overlays(sc, t, img, cam):
         d.rounded_rectangle((bb[0] - 18, bb[1] - 8, bb[2] + 18, bb[3] + 8), 14, fill=(12, 24, 44, 220), outline=(255, 214, 102, 255), width=2)
         d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
     img = Image.alpha_composite(img, ov)
-    # 動画の最初の注意書き（歴史の解説であること）
+    img = photo_cards(sc, t, img)        # 写真カード（字幕・結果パネルより下の層）
+    img = pin_cards(sc, t, img, cam)     # 人物の小さな写真（艦隊に付いて動く）
+    # 動画の最初の注意書き（歴史の解説であること）。写真カードの暗幕に隠れないよう、写真の上の層に描く
     if getattr(sc, 'notice_open', ''):
         k = min(sm((t - 0.2) / 0.4), 1 - sm((t - (sc.S('bg') - 0.4)) / 0.4))
         if k > 0.01:
             ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-            fs = fit_font(sc.notice_open, 30, W - 200)
-            d.rounded_rectangle((60, 400, W - 60, 480), 16, fill=(40, 30, 10, int(225 * k)), outline=(255, 214, 102, int(255 * k)), width=3)
-            d.text((W // 2, 440), sc.notice_open, font=F(max(26, fs - 4)), fill=(255, 240, 205, int(255 * k)), anchor='mm')
+            rows_ = [r for r in sc.notice_open.replace('。', '。\n').split('\n') if r]
+            fs = min(fit_font(r, 34, W - 160, 26) for r in rows_)
+            h_ = 24 + 52 * len(rows_)
+            d.rounded_rectangle((60, 410, W - 60, 410 + h_), 16, fill=(40, 30, 10, int(240 * k)), outline=(255, 214, 102, int(255 * k)), width=3)
+            for j, r in enumerate(rows_):
+                d.text((W // 2, 410 + 12 + 26 + 52 * j), r, font=F(fs), fill=(255, 240, 205, int(255 * k)), anchor='mm')
             img = Image.alpha_composite(img, ov)
-    img = photo_cards(sc, t, img)        # 写真カード（字幕・結果パネルより下の層）
-    img = pin_cards(sc, t, img, cam)     # 人物の小さな写真（艦隊に付いて動く）
     # 数字パネル（結果）
     if sc.S('res') - 0.2 <= t:
         img = result_panel(sc, t, img)
@@ -601,8 +620,9 @@ def overlays(sc, t, img, cam):
     # 字幕
     i = line_at(sc, t)
     if i is not None:
-        for a, b, c in subtitle_chunks(sc, i):
-            if a - 0.02 <= t <= b + 0.02 or (c is subtitle_chunks(sc, i)[-1][2] and t > a):
+        chunks_ = subtitle_chunks(sc, i)
+        for j_, (a, b, c) in enumerate(chunks_):
+            if a - 0.02 <= t <= b + 0.02 or (j_ == len(chunks_) - 1 and t > a):
                 img = draw_sub(img, sc.lines[i], c)
                 break
     return img.convert('RGB')
@@ -636,7 +656,7 @@ def result_panel(sc, t, img):
     k = a * (1 - sm((t - (sc.S('next') - 0.35)) / 0.3))       # 棒グラフ・文字：次回予告が出る前に消す（重ならないように）
     if kb <= 0.01: return img
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(228 * kb)))
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(255 * kb)))
     if k <= 0.01: return Image.alpha_composite(img, ov)
     items = sc.result_items                  # (名前, 隻数, 'JP'|'US')。日本側と米側を同じ縮尺で並べる
     cam = Cam(0, 0.6, 11.5, 36); cam.cy = H * 0.50
@@ -668,7 +688,7 @@ def result_panel(sc, t, img):
         if q0:
             for r_i, r_ in enumerate(nm.split('\n')):
                 d2.text((q0[0], q0[1] + 32 + 34 * r_i), r_, font=F(30), fill=(255, 255, 255, int(255 * k)), anchor='mm')
-    for g, lab in (('JP', '日本側 計%d隻'), ('US', '米側 計%d隻')):
+    for g, lab in (('JP', '日本側 計%d隻'), ('US', '米側（主な艦艇）計%d隻')):
         if not grp[g]: continue
         tot = sum(it[1] for it in items if it[2] == g)
         xm = (grp[g][0] + grp[g][-1]) / 2; q0 = cam.p(xm, -0.8, 0)
@@ -682,7 +702,7 @@ def result_panel(sc, t, img):
 def next_card(sc, t, img):
     a = sm((t - (sc.S('next') - 0.1)) / 0.55)
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(232 * a)))
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(255 * a)))
     d.rounded_rectangle((90, 600, W - 90, 1000), 30, fill=(10, 22, 42, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=5)
     d.text((W // 2, 680), '次回予告（来週金曜）', font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
     d.text((W // 2, 780), '第44回', font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
@@ -693,7 +713,7 @@ def next_card(sc, t, img):
     nc = getattr(sc, 'notice_close', '')
     if nc:                                               # 動画の最後の注意書き
         rows = [r for r in nc.split('\n')]
-        d.rounded_rectangle((50, y + 10, W - 50, y + 30 + 52 * len(rows)), 16, fill=(40, 30, 10, int(230 * a)), outline=(255, 214, 102, int(255 * a)), width=3)
+        d.rounded_rectangle((50, y + 10, W - 50, y + 30 + 52 * len(rows)), 16, fill=(40, 30, 10, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=3)
         for k_, r in enumerate(rows):
             d.text((W // 2, y + 44 + 52 * k_), r, font=F(fit_font(r, 30, W - 130, 28)), fill=(255, 240, 205, int(255 * a)), anchor='mm')
     return Image.alpha_composite(img, ov)
