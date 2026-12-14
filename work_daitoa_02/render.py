@@ -46,9 +46,9 @@ RIVERS = {'huangpu': MP(HUANGPU_LL), 'suzhou': MP(SUZHOU_LL)}
 CON = MP(CON_LL)
 
 # 地名（名前, 経度, 緯度, 画面上のずれ(px)）
-CITIES = [('zhabei', '閘北', 121.455, 31.285, (-52, -4)), ('hongkou', '虹口', 121.505, 31.272, (96, 8)),
+CITIES = [('zhabei', '閘北', 121.455, 31.285, (0, -40)), ('hongkou', '虹口', 121.505, 31.272, (-34, 52)),
           ('jiangwan', '江湾', 121.510, 31.325, (6, -30)), ('wusong', '呉淞', 121.490, 31.400, (-66, -12)),
-          ('nanxiang', '南翔', 121.31, 31.29, (58, 4)), ('jiading', '嘉定', 121.25, 31.38, (58, -10)),
+          ('nanxiang', '南翔', 121.31, 31.29, (-8, 32)), ('jiading', '嘉定', 121.25, 31.38, (0, -30)),
           ('qilikou', '七了口', 121.215, 31.565, (-84, 6))]
 RIVER_LABELS = [('黄浦江', 121.50, 31.19), ('蘇州河', 121.33, 31.25)]
 SEA_LABELS = [('長江河口', 121.82, 31.34), ('崇明島', 121.70, 31.69)]
@@ -633,7 +633,18 @@ def clash_mark(dr, cam, x, y, k=1.0):
 # ---------- 部隊の動き ----------
 SHIP_ROUTE = [(121.95,31.46),(121.70,31.43),(121.55,31.415),(121.505,31.405),(121.51,31.38),(121.54,31.34),(121.56,31.29),(121.552,31.272)]
 SHIP_END = [7.0, 5.7, 4.2]            # 艦艇ごとの到着位置（経路の何番目の点か）
-QPATH = [(121.215,31.558),(121.225,31.49),(121.25,31.40),(121.32,31.295)]       # 上陸した日本軍の追撃の向き（略図：七了口→嘉定→南翔）
+QPATH = [(121.215,31.558),(121.305,31.330)]       # 上陸した日本軍（第11師団）の動き：七了口 → 嘉定と南翔の間（嘉定・南翔の点には重ねない）
+def jp11_ll(u):
+    """上陸した日本軍のアイコンの位置（経緯度）。前線が通り過ぎるまで上陸地点にいて、その後は常に前線の東側（朱の範囲）に留まる"""
+    s_ = sm((u - 0.4) / 0.6)
+    lon = QPATH[0][0] + (QPATH[1][0] - QPATH[0][0]) * s_; lat = QPATH[0][1] + (QPATH[1][1] - QPATH[0][1]) * s_
+    fl = front_lon(u, lat)
+    if fl is not None and u > 0.4: lon = max(lon, fl + 0.022)
+    dy = (lat - 31.38) * 111; dx = (lon - 121.25) * 95
+    if math.hypot(dx, dy) < 4.8 and abs(dy) < 4.8:          # 嘉定の点（121.25,31.38）の上に乗らない
+        lon = 121.25 + math.sqrt(4.8 ** 2 - dy ** 2) / 95
+    return lon, lat
+
 CN19_LAT, CN5_LAT = 31.292, 31.345       # 第19路軍・第5軍のおおよその位置（緯度）
 
 SHPA_LL = (121.527, 31.268)             # 上海派遣軍の部隊アイコン（虹口の西岸側。川の上に置かない）
@@ -738,7 +749,7 @@ def render(sc, t):
     # 共同租界の名札
     if terr['con'] > 0.5 and t < E('start') + 0.2:
         cx, cy = M(121.455, 31.205)
-        tag(cam, dr, cx, cy, '共同租界（列国の警備区域）', (205, 205, 212), -150, 26)
+        tag(cam, dr, cx, cy, '共同租界（列国の警備区域）', (205, 205, 212), -200, 26)
     # ---- 艦艇（日本・朱）：1月22日の派遣 → 虹口の岸へ ----
     draws = []
     if t >= ev['ships'][0] - 0.1:
@@ -756,8 +767,7 @@ def render(sc, t):
         x, y = M(*MARINE_LL); draws.append((y, 'trp', x, y, JP, 3))
     # ---- 上陸した日本軍（七了口）とその追撃 ----
     if t >= ev['patch'][0]:
-        route = MP(QPATH); idx = u * (len(route) - 1)
-        x, y, hd = route_pos(route, idx); draws.append((y, 'trp', x, y, JP, 3))
+        x, y = M(*jp11_ll(u)); draws.append((y, 'trp', x, y, JP, 3))
     # ---- 上海派遣軍（2月：虹口の東の縁） ----
     if t >= S('prog') - 0.1:
         x, y = M(*SHPA_LL); draws.append((y, 'trp', x, y, JP, 3))
@@ -784,9 +794,9 @@ def render(sc, t):
         x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -130, 90, 26)
         x, y = M(*MARINE_LL); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, 150, -40, 26)
     if S('start') - 0.2 <= t < S('prog') - 0.2 and cam.d < 5:
-        x, y = M(121.56, 31.235); tag(cam, dr, x, y, '虹口（日本軍の警備区域・列国の分担）', (205, 205, 212), 60, 22, 34)
+        hongkou_tag(cam, dr)
     elif S('bg') + 3.0 <= t < ev['s2'][3] + 0.5 and cam.d < 5:
-        x, y = M(121.56, 31.235); tag(cam, dr, x, y, '虹口（日本軍の警備区域・列国の分担）', (205, 205, 212), 60, 22, 34)
+        hongkou_tag(cam, dr)
     a4, b4 = ev['s4'][0], ev['s4'][1]
     if a4 <= t < b4 - 0.2 and cam.d > 6:
         rows_ = []
@@ -797,8 +807,8 @@ def render(sc, t):
         if t >= a4 + 0.1:
             idx = ship_idx(sc, t, 2); x, y, hd = ll_route_pos(SHIP_ROUTE, idx)
             tag_box(cam, dr, x, y, '第3艦隊（野村吉三郎）', JP, 150, -120, 25)
-        x, y = M(*QPATH[0]); xx, yy, _h = route_pos(MP(QPATH), u * (len(QPATH) - 1))
-        if ev['patch'][0] <= t and u < 0.5: tag_box(cam, dr, xx, yy, '第11師団', JP, 50, -72, 25)
+        xx, yy = M(*jp11_ll(u))
+        if ev['patch'][0] <= t and u < 0.5: tag_box(cam, dr, xx, yy, '第11師団', JP, 120, -45, 25)
         if t >= a4 + 1.0:
             x, y = cn_xy(u, CN5_LAT); tag_box(cam, dr, x, y, '第5軍（張治中）', CN, -200, 12, 25)
             x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -190, 92, 25)
@@ -831,6 +841,18 @@ def tag_leader(cam, dr, x, y, s, col, dx, dy, size=28):
     dr.line([(q[0], q[1]), c], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), c], fill=(246, 238, 208), width=3)
     dr.rectangle((q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8), fill=col, outline=(255, 255, 255), width=3)   # 部隊のピンは色つきの四角（地名の丸い点と区別）
     chip(dr, c, s, size, col)
+
+def hongkou_tag(cam, dr):
+    """虹口（日本軍の警備区域・列国の分担）：川（黄浦江）の西側の租界の下に置き、引き出し線で虹口の点を指す"""
+    q = cam.p(*M(121.505, 31.272), 0.23)
+    if not q: return
+    rows = ['虹口：日本軍の警備区域', '（列国の分担）']; f = F(22)
+    wd = max(dr.textlength(r_, font=f) for r_ in rows) + 28; hh = 2 * 28 + 14
+    cx = q[0] - 20; cy = q[1] + 122
+    dr.line([(q[0], q[1]), (cx, cy - hh / 2)], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), (cx, cy - hh / 2)], fill=(205, 205, 212), width=3)
+    dr.rectangle((q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8), fill=(205, 205, 212), outline=(255, 255, 255), width=3)
+    dr.rounded_rectangle((cx - wd / 2, cy - hh / 2, cx + wd / 2, cy + hh / 2), 12, fill=(10, 20, 36), outline=(205, 205, 212), width=3)
+    for k, r_ in enumerate(rows): dr.text((cx, cy - 14 + 28 * k), r_, font=f, fill=(255, 255, 255), anchor='mm')
 
 def tag_stack(cam, dr, x, y, rows, col, dx, dy, size=25, header_slot=True):
     """上位の部隊の下に配下の部隊がぶら下がる名札（rows=[(文字, 階層0/1)]）"""
@@ -1050,7 +1072,7 @@ def build_scenario(lines_path, timings_path, voice_path):
         for lid, tx, *rest in chips:
             scr_i = rest[0] if rest else 0
             ts = sc.screens[lid][min(scr_i, len(sc.screens[lid]) - 1)][0]
-            if t >= ts - 0.1: cur = tx
+            if t >= ts: cur = tx
         return cur
     sc.date_chip = date_chip
     return sc

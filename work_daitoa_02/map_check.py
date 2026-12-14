@@ -61,6 +61,17 @@ for name, u, pr in STAGES:
         fl = r.front_lon(u, lat)
         drawn = (lat <= 31.305) or (u > 0 and fl < r.front_lon(0.0, lat) - 0.006)
         out.append('  %s／%s：前線の経度%.3f → %s側、その地点の前線の線は%s、色は%s' % (name[:12], nm, fl, '東' if lon > fl else '西', '描く' if drawn else '描かない', state(lon, lat, u, pr)))
+# 第11師団のアイコン（七了口から動く）が常に朱の範囲にあり、嘉定・南翔の点に乗らないこと
+bad = 0; mn = 99
+for k in range(0, 101):
+    u = k / 100; lon, lat = r.jp11_ll(u)
+    blue, band, patch = r.region_polys(u, r.PATCH_R, 1); p = r.M(lon, lat)
+    inred = (patch and r.pip(p, patch)) or (band and r.pip(p, band))
+    dj = math.hypot((lon - 121.25) * 95, (lat - 31.38) * 111); dn = math.hypot((lon - 121.31) * 95, (lat - 31.29) * 111)
+    if u > 0.4: mn = min(mn, dj, dn)
+    if not inred or (u > 0.4 and (dj < 4.5 or dn < 4)): bad += 1
+out.append('■ 第11師団のアイコン（u=0〜1の101段階）が朱の範囲の中にあり、嘉定・南翔の点から4km以上離れる：違反 %d 件（最小の距離 %.1fkm）' % (bad, mn))
+out.append('■ 虹口の文字（点の下）・名札（点の下に置き、引き出し線で虹口の点を指す）は黄浦江の西側（川の経度 %.3f／虹口の点 121.505／名札の中心はその西〜真下）' % river_lon(31.272))
 # 時点の切り替え（ナレーションと一致させる）
 out.append('■ 時点の切り替え：色分け・前線は1月28日夜の場面（セリフ3）から。上陸地点の朱は「3月1日」の画面の開始から、前線の西への動きはその画面の42%〜終わり、「3日」の画面（日付チップ「3月3日」）では前線は動かさず、5月5日の場面も前線は動かさない。')
 open('map_check.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
