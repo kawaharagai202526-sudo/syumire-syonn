@@ -36,28 +36,28 @@ LON0, LON1, LAT0, LAT1 = 120.9, 122.3, 30.8, 31.95
 LAND_BASE = MP([(LON0, LAT0), (LON1, LAT0), (LON1, LAT1), (LON0, LAT1)])
 SEA_LL = [(122.3,30.8),(121.95,30.85),(121.88,31.00),(121.78,31.15),(121.65,31.30),(121.56,31.37),(121.49,31.415),(121.40,31.47),(121.30,31.52),(121.22,31.565),(121.12,31.66),(121.00,31.78),(120.9,31.88),(120.9,31.95),(122.3,31.95)]
 ISLE_LL = [(121.30,31.70),(121.55,31.78),(121.95,31.80),(121.95,31.66),(121.65,31.58),(121.40,31.62)]      # 崇明島（略図）
-HUANGPU_LL = [(121.12,30.96),(121.30,31.02),(121.45,31.11),(121.50,31.20),(121.49,31.245),(121.51,31.29),(121.50,31.36),(121.49,31.40)]
-SUZHOU_LL = [(121.49,31.245),(121.44,31.243),(121.40,31.242),(121.30,31.25),(121.15,31.22),(120.95,31.17)]
+HUANGPU_LL = [(121.12,30.96),(121.30,31.02),(121.45,31.11),(121.50,31.20),(121.49,31.235),(121.50,31.25),(121.54,31.257),(121.56,31.29),(121.54,31.34),(121.51,31.38),(121.505,31.405)]
+SUZHOU_LL = [(121.495,31.248),(121.44,31.243),(121.40,31.242),(121.30,31.25),(121.15,31.22),(120.95,31.17)]
 # 共同租界（虹口・楊樹浦を含む。略図）
-CON_LL = [(121.42,31.215),(121.488,31.222),(121.525,31.245),(121.55,31.272),(121.52,31.285),(121.48,31.282),(121.475,31.262),(121.42,31.248)]
+CON_LL = [(121.42,31.215),(121.486,31.226),(121.496,31.253),(121.534,31.262),(121.548,31.285),(121.515,31.290),(121.48,31.284),(121.475,31.262),(121.42,31.248)]
 SEAS = {'sea': MP(SEA_LL)}
 ISLES = [MP(ISLE_LL)]
 RIVERS = {'huangpu': MP(HUANGPU_LL), 'suzhou': MP(SUZHOU_LL)}
 CON = MP(CON_LL)
 
 # 地名（名前, 経度, 緯度, 画面上のずれ(px)）
-CITIES = [('zhabei', '閘北', 121.455, 31.285, (-10, -34)), ('hongkou', '虹口', 121.505, 31.272, (96, 8)),
-          ('jiangwan', '江湾', 121.510, 31.325, (88, -8)), ('wusong', '呉淞', 121.490, 31.400, (90, -10)),
-          ('nanxiang', '南翔', 121.31, 31.29, (-4, 36)), ('jiading', '嘉定', 121.25, 31.38, (-74, -10)),
-          ('qilikou', '七了口', 121.215, 31.565, (70, -40))]
+CITIES = [('zhabei', '閘北', 121.455, 31.285, (-52, -4)), ('hongkou', '虹口', 121.505, 31.272, (96, 8)),
+          ('jiangwan', '江湾', 121.510, 31.325, (6, -30)), ('wusong', '呉淞', 121.490, 31.400, (-66, -12)),
+          ('nanxiang', '南翔', 121.31, 31.29, (58, 4)), ('jiading', '嘉定', 121.25, 31.38, (58, -10)),
+          ('qilikou', '七了口', 121.215, 31.565, (-84, 6))]
 RIVER_LABELS = [('黄浦江', 121.50, 31.19), ('蘇州河', 121.33, 31.25)]
-SEA_LABELS = [('長江河口', 121.78, 31.46), ('崇明島', 121.70, 31.69)]
+SEA_LABELS = [('長江河口', 121.82, 31.34), ('崇明島', 121.70, 31.69)]
 
 # ---------- 前線（略図：おおよその位置。経度,緯度。北→南の7点） ----------
 # F0＝1月28日〜3月1日（閘北・江湾の西側の中国軍の線）、F2＝3月3日ごろ（日本軍が南翔・真茹・嘉定の方向へ追撃した後の線）
 # 北端は海の中（海は色分けの上から描くので見えない）、南端は租界の北西の角（蘇州河の北側）
 FRONT = {
- 0: [(121.36,31.52),(121.43,31.43),(121.455,31.385),(121.468,31.34),(121.474,31.30),(121.470,31.272),(121.428,31.252)],
+ 0: [(121.36,31.52),(121.42,31.44),(121.44,31.385),(121.455,31.34),(121.468,31.305),(121.472,31.275),(121.428,31.252)],
  1: [(121.05,31.75),(121.13,31.62),(121.18,31.50),(121.215,31.40),(121.255,31.32),(121.27,31.29),(121.335,31.252)],
 }
 QILIKOU = (121.215, 31.565)                  # 七了口（上陸地点）。長江南岸の海岸線上の点（略図）
@@ -208,6 +208,21 @@ def land_runs(pts_ll, step=0.004):
     if len(cur) > 1: runs.append(cur)
     return runs
 
+def front_runs(u):
+    """前線として描く区間：F0から西へ動いた部分と、閘北付近（緯度31.305以南）の短い区間。江湾・呉淞の側の未確認の縁には線を引かない"""
+    out = []
+    for run in land_runs(chaikin(front_ll(u), 2)):
+        cur = []
+        for p in run:
+            f0 = front_lon(0.0, p[1])
+            keep = p[1] <= 31.305 or (f0 is not None and p[0] < f0 - 0.006)
+            if keep: cur.append(p)
+            else:
+                if len(cur) > 1: out.append(cur)
+                cur = []
+        if len(cur) > 1: out.append(cur)
+    return out
+
 def draw_front_line(dr, cam, runs_m, h, wl, alpha_mix=None):
     for run in runs_m:
         for r in line_clip(cam, run, h + 0.03):
@@ -263,7 +278,7 @@ def draw_land(dr, cam, h=0.22, terr=None):
         if len(q) > 1: dr.line(q, fill=RIVER, width=max(3, min(10, int(160 / max(1.5, cam.d)))), joint='curve')
     if terr and terr['on'] > 0.3:
         if terr['front_on'] > 0.05:                         # 前線（おおよその位置）
-            runs = [[M(*p) for p in r] for r in land_runs(chaikin(front_ll(terr['u']), 2))]
+            runs = [[M(*p) for p in r] for r in front_runs(terr['u'])]
             draw_front_line(dr, cam, runs, h, wl)
         if terr['patch_line'] > 0.05 and terr['patch_r'] > 0.05:   # 上陸地点まわりの朱の範囲の縁
             cx, cy = M(*QILIKOU); r = terr['patch_r']
@@ -616,10 +631,16 @@ def clash_mark(dr, cam, x, y, k=1.0):
         dr.line([(q[0] - r, q[1] + r), (q[0] + r, q[1] - r)], fill=col, width=w)
 
 # ---------- 部隊の動き ----------
-SHIP_ROUTE = [(121.95,31.46),(121.70,31.43),(121.55,31.41),(121.49,31.40),(121.50,31.36),(121.508,31.31),(121.512,31.275)]
-SHIP_END = [6.0, 4.9, 3.6]            # 艦艇ごとの到着位置（経路の何番目の点か）
+SHIP_ROUTE = [(121.95,31.46),(121.70,31.43),(121.55,31.415),(121.505,31.405),(121.51,31.38),(121.54,31.34),(121.56,31.29),(121.552,31.272)]
+SHIP_END = [7.0, 5.7, 4.2]            # 艦艇ごとの到着位置（経路の何番目の点か）
 QPATH = [(121.215,31.558),(121.225,31.49),(121.25,31.40),(121.32,31.295)]       # 上陸した日本軍の追撃の向き（略図：七了口→嘉定→南翔）
 CN19_LAT, CN5_LAT = 31.292, 31.345       # 第19路軍・第5軍のおおよその位置（緯度）
+
+SHPA_LL = (121.527, 31.268)             # 上海派遣軍の部隊アイコン（虹口の西岸側。川の上に置かない）
+MARINE_LL = (121.505, 31.268)           # 日本の陸戦隊（虹口）
+def cn_xy(u, lat):
+    """中国軍の部隊アイコンの位置（前線に付いて西へ退く）。名札のピンも同じ座標を使う"""
+    return M(front_lon(u, lat) - 0.048, lat)
 
 def ll_route_pos(route, idx):
     x, y, hd = route_pos(MP(route), idx); return x, y, hd
@@ -692,9 +713,9 @@ def render(sc, t):
     draw_land(dr, cam, terr=terr)
     h = 0.22
     # ---- 共同租界の建物（装飾） ----
-    if cam.d < 8 and terr['con'] > 0.5:
+    if cam.d < 8 and terr['con'] > 0.3:
         for y, x, hh in city_blocks():
-            draw_block(dr, cam, x, y, 0.07, 0.07, max(0.012, hh * 0.6), (150, 152, 160))
+            draw_block(dr, cam, x, y, 0.07, 0.07, max(0.004, hh * 0.6 * sm((terr['con'] - 0.3) / 0.7)), (150, 152, 160))
     # ---- 地名（カメラに近いものだけ） ----
     rad = cam.d * 0.9
     lab_on = t >= S('bg') - 0.3
@@ -702,6 +723,7 @@ def render(sc, t):
         if not lab_on: break
         if key in ('nanxiang', 'jiading', 'qilikou') and t < S('prog') - 0.1: continue
         if key == 'hongkou' and cam.d < 5: continue
+        if key in ('jiangwan', 'wusong') and cam.d > 6 and t >= S('prog') - 0.1: continue      # 3月以降の俯瞰では、述べない地名を出さない（名札と重なるため）
         if key == 'qilikou' and t >= ev['s4'][1] + 0.2: pass
         x, y = M(lon, lat)
         if abs(x - cam.tx) > rad * 1.25 or abs(y - cam.ty) > rad * 1.25: continue
@@ -716,7 +738,7 @@ def render(sc, t):
     # 共同租界の名札
     if terr['con'] > 0.5 and t < E('start') + 0.2:
         cx, cy = M(121.455, 31.205)
-        tag(cam, dr, cx, cy, '共同租界（列国の警備区域）', (205, 205, 212), 0, 26)
+        tag(cam, dr, cx, cy, '共同租界（列国の警備区域）', (205, 205, 212), -150, 26)
     # ---- 艦艇（日本・朱）：1月22日の派遣 → 虹口の岸へ ----
     draws = []
     if t >= ev['ships'][0] - 0.1:
@@ -728,23 +750,22 @@ def render(sc, t):
     show_cn = t >= ev['s2'][3]
     if show_cn:
         for lat, n in ((CN19_LAT, 3),) + (((CN5_LAT, 3),) if t >= S('prog') + 0.6 else ()):
-            lon = front_lon(u, lat) - 0.048
-            x, y = M(lon, lat); draws.append((y, 'trp', x, y, CN, n))
+            x, y = cn_xy(u, lat); draws.append((y, 'trp', x, y, CN, n))
     # ---- 日本軍の陸戦隊（1月28日夜：虹口） ----
-    if S('start') - 0.2 <= t < S('prog') + 0.5:
-        x, y = M(121.505, 31.268); draws.append((y, 'trp', x, y, JP, 3))
+    if S('start') - 0.2 <= t < S('prog') - 0.1:
+        x, y = M(*MARINE_LL); draws.append((y, 'trp', x, y, JP, 3))
     # ---- 上陸した日本軍（七了口）とその追撃 ----
     if t >= ev['patch'][0]:
         route = MP(QPATH); idx = u * (len(route) - 1)
         x, y, hd = route_pos(route, idx); draws.append((y, 'trp', x, y, JP, 3))
     # ---- 上海派遣軍（2月：虹口の東の縁） ----
     if t >= S('prog') - 0.1:
-        x, y = M(121.543, 31.262); draws.append((y, 'trp', x, y, JP, 3))
+        x, y = M(*SHPA_LL); draws.append((y, 'trp', x, y, JP, 3))
     for d_ in sorted(draws, key=lambda a: -a[0]):
         if d_[1] == 'ship': draw_ship(dr, cam, d_[2], d_[3], d_[4], d_[5], 1.0)
         else: draw_troops(dr, cam, d_[2], d_[3], d_[4], d_[5], 1.0)
     # ---- 矢印 ----
-    if S('start') - 0.1 <= t < S('prog') + 0.3:                 # 1月28日夜：陸戦隊の小さな矢印（警備区域の境まで）→ 接触点は租界の外縁
+    if S('start') - 0.1 <= t < S('prog') - 0.1:                 # 1月28日夜：陸戦隊の小さな矢印（警備区域の境まで）→ 接触点は租界の外縁
         a = sm((t - (S('start') + 0.2)) / 1.2)
         p0, p1 = M(121.500, 31.272), M(121.474, 31.268)
         if a > 0.02:
@@ -758,10 +779,10 @@ def render(sc, t):
         if a > 0.02: dashed_arrow(dr, cam, [p0, tip], JP, 7, arrow=a < 0.999)
     # ---- 名札 ----
     if t >= ev['s2'][3] and t < S('start') - 0.1 and cam.d < 5:
-        x, y = M(121.420, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍（蔡廷鍇）', CN, -120, 90, 26)
+        x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍（蔡廷鍇）', CN, -120, 90, 26)
     if S('start') <= t < S('prog') - 0.2 and cam.d < 5:
-        x, y = M(121.420, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -130, 90, 26)
-        x, y = M(121.505, 31.268); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, 150, -40, 26)
+        x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -130, 90, 26)
+        x, y = M(*MARINE_LL); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, 150, -40, 26)
     if S('start') - 0.2 <= t < S('prog') - 0.2 and cam.d < 5:
         x, y = M(121.56, 31.235); tag(cam, dr, x, y, '虹口（日本軍の警備区域・列国の分担）', (205, 205, 212), 60, 22, 34)
     elif S('bg') + 3.0 <= t < ev['s2'][3] + 0.5 and cam.d < 5:
@@ -772,15 +793,15 @@ def render(sc, t):
         if t >= a4 + 0.1: rows_.append(('第9師団（植田謙吉）', 1))
         if t >= a4 + 0.7: rows_.append(('混成第24旅団', 1))
         if t >= a4 + 1.3: rows_.insert(0, ('上海派遣軍（白川義則）', 0))
-        if rows_: tag_stack(cam, dr, *M(121.543, 31.262), rows_, JP, 140, 120, 25, header_slot=(t >= a4 + 0.1))
+        if rows_: tag_stack(cam, dr, *M(*SHPA_LL), rows_, JP, 140, 120, 25, header_slot=(t >= a4 + 0.1))
         if t >= a4 + 0.1:
             idx = ship_idx(sc, t, 2); x, y, hd = ll_route_pos(SHIP_ROUTE, idx)
             tag_box(cam, dr, x, y, '第3艦隊（野村吉三郎）', JP, 150, -120, 25)
         x, y = M(*QPATH[0]); xx, yy, _h = route_pos(MP(QPATH), u * (len(QPATH) - 1))
-        if t >= ev['patch'][0]: tag_box(cam, dr, xx, yy, '第11師団', JP, 80, -60, 25)
+        if ev['patch'][0] <= t and u < 0.5: tag_box(cam, dr, xx, yy, '第11師団', JP, 50, -72, 25)
         if t >= a4 + 1.0:
-            lon = front_lon(u, CN5_LAT) - 0.030; x, y = M(lon, CN5_LAT); tag_box(cam, dr, x, y, '第5軍（張治中）', CN, -170, -110, 25)
-            lon = front_lon(u, CN19_LAT) - 0.030; x, y = M(lon, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -170, 90, 25)
+            x, y = cn_xy(u, CN5_LAT); tag_box(cam, dr, x, y, '第5軍（張治中）', CN, -200, 12, 25)
+            x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -190, 92, 25)
     # ---- 凡例（結果パネルが出るときにいっしょにフェードアウト） ----
     lk = on * (1.0 - sm((t - (S('res') - 0.5)) / 0.7))
     if lk > 0.01:
@@ -803,17 +824,17 @@ def tag(cam, dr, x, y, s, col, dx=0, size=30, dy=-34):
 
 def tag_leader(cam, dr, x, y, s, col, dx, dy, size=28):
     """部隊から引き出し線を伸ばして名札を付ける（説明の代わりに地図へ書き込む）"""
-    q = cam.p(x, y, 0.5)
+    q = cam.p(x, y, 0.23)                      # ピンは地面の高さ（浮いて見えないように）
     if not q: return
     wd = dr.textlength(s, font=F(size)) / 2 + 20
     c = (max(wd + 10, min(W - wd - 10, q[0] + dx)), q[1] + dy)
     dr.line([(q[0], q[1]), c], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), c], fill=(246, 238, 208), width=3)
-    dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(246, 238, 208), outline=(18, 22, 30), width=2)
+    dr.rectangle((q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8), fill=col, outline=(255, 255, 255), width=3)   # 部隊のピンは色つきの四角（地名の丸い点と区別）
     chip(dr, c, s, size, col)
 
 def tag_stack(cam, dr, x, y, rows, col, dx, dy, size=25, header_slot=True):
     """上位の部隊の下に配下の部隊がぶら下がる名札（rows=[(文字, 階層0/1)]）"""
-    q = cam.p(x, y, 0.5)
+    q = cam.p(x, y, 0.23)
     if not q: return
     f = F(size); lh = size + 14
     n = max(len(rows), 3 if header_slot else len(rows))
@@ -823,7 +844,7 @@ def tag_stack(cam, dr, x, y, rows, col, dx, dy, size=25, header_slot=True):
     box = (cx - wd / 2, cy - hh / 2, cx + wd / 2, cy + hh / 2)
     ex = min(max(q[0], box[0]), box[2])
     dr.line([(q[0], q[1]), (ex, box[1])], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), (ex, box[1])], fill=(246, 238, 208), width=3)
-    dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(246, 238, 208), outline=(18, 22, 30), width=2)
+    dr.rectangle((q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8), fill=col, outline=(255, 255, 255), width=3)
     dr.rounded_rectangle(box, 12, fill=(10, 20, 36), outline=col, width=3)
     top = 0 if rows and rows[0][1] == 0 else (1 if header_slot else 0)
     for k, (tx, lv) in enumerate(rows):
@@ -844,7 +865,7 @@ def legend(dr):
 
 # ---------- 字幕（timeline.json の画面割りを使う。時刻は音声の実測の無音に合わせる） ----------
 def find_gaps(voice_path, start, end, min_gap=0.14, thr=0.012):
-    """voice.wav の [start,end] 内の無音（セリフ中の句点などの間）の中心時刻を返す"""
+    """voice.wav の [start,end] 内の無音（セリフ中の句点などの間）を [(中心時刻, 長さ)] で返す"""
     w = wave.open(voice_path); sr = w.getframerate(); raw = w.readframes(w.getnframes()); w.close()
     x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
     a, b = int(start * sr), int(end * sr); seg = np.abs(x[a:b]); hop = int(0.01 * sr)
@@ -854,7 +875,7 @@ def find_gaps(voice_path, start, end, min_gap=0.14, thr=0.012):
         if quiet[i]:
             j = i
             while j < n and quiet[j]: j += 1
-            if (j - i) * 0.01 >= min_gap and i > 15 and j < n - 5: gaps.append(start + (i + j) / 2 * 0.01)
+            if (j - i) * 0.01 >= min_gap and i > 15 and j < n - 5: gaps.append((start + (i + j) / 2 * 0.01, (j - i) * 0.01))
             i = j
         else: i += 1
     return gaps
@@ -871,8 +892,8 @@ def screen_times(sc, voice_path, tl):
         cuts = []; acc = 0
         for ww in ws[:-1]:
             acc += ww; tp = a + (b - 0.3 - a) * acc / tot
-            near = [g for g in gaps if abs(g - tp) < 1.3]
-            cuts.append(min(near, key=lambda g: abs(g - tp)) if near else tp)
+            near = [g for g in gaps if abs(g[0] - tp) < 2.2 and g[1] >= 0.2]      # 文の切れ目の無音（0.2秒以上）を、文字数比の時刻の近くから探す
+            cuts.append(max(near, key=lambda g: g[1] - 0.15 * abs(g[0] - tp))[0] if near else tp)
         edges = [a] + cuts + [b]
         out[i] = [(edges[k], edges[k + 1], screens[k]) for k in range(len(screens))]
     return out
@@ -944,39 +965,30 @@ def result_panel(sc, t, img):
     k = ta * (1 - sm((t - (sc.S('next') - 0.35)) / 0.3))       # 棒グラフ・文字：次回予告が出る前に消す（重ならないように）
     if kb <= 0.01: return img
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(232 * kb)))
+    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(250 * kb)))
     if k <= 0.01: return Image.alpha_composite(img, ov)
     items = sc.result_items            # (ラベル, 棒の高さの値, 表示する数字, 色 JP/CN/CV)
-    cam = Cam(0, 0.9, 8.6, 36); cam.cy = H * 0.52
     d2 = ImageDraw.Draw(ov)
     d2.text((W // 2, 520), sc.result_title, font=F(fit_font(sc.result_title, 40, W - 100, 28)), fill=(255, 255, 255, int(255 * k)), anchor='mm')
     n = len(items); vmax = max(it[1] for it in items)
     COL = {'JP': JP, 'CN': CN, 'CV': CV}
+    base_y, bw, dxo, dyo = 1130, 150, 40, -26        # 棒の下端、幅、奥行きのずれ（遠近をつけない斜投影）
     for i, it in enumerate(items):
         nm, val, disp = it[0], it[1], it[2]
         grow = sm((t - sc.S('res') - 0.3 - 0.35 * i) / 0.9) * k
-        x = (i - (n - 1) / 2) * 2.0
-        hgt = val / vmax * 2.6 * grow
-        faces = box_faces(x, 0, 0, 0.9, 0.9, max(0.02, hgt), 0)
-        its = []
-        for f in faces:
-            pr = [cam.p(*q) for q in f]
-            if any(q is None for q in pr): continue
-            its.append((sum(q[2] for q in pr) / 4, [(q[0], q[1]) for q in pr], shade(f)))
-        its.sort(key=lambda z: -z[0])
-        col = COL.get(it[3] if len(it) > 3 else '', JP)
-        for _, pts, sh in its:
-            c = tuple(min(255, int(col[j] * (0.45 + 0.75 * sh))) for j in range(3)) + (int(255 * k),)
-            d2.polygon(pts, fill=c, outline=(20, 8, 8, int(255 * k)))
-        q = cam.p(x, 0, max(0.02, hgt))
-        if q:
-            rows_ = disp.split('\n')
-            for r_i, r_ in enumerate(rows_):
-                d2.text((q[0], q[1] - 58 - 46 * (len(rows_) - 1 - r_i)), r_, font=F(36), fill=(255, 226, 140, int(255 * k)), anchor='mm')
-        q0 = cam.p(x, -0.9, 0)
-        if q0:
-            for r_i, r_ in enumerate(nm.split('\n')):
-                d2.text((q0[0], q0[1] + 40 + 38 * r_i), r_, font=F(30), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+        cx = W // 2 + int((i - (n - 1) / 2) * 320)
+        hh = max(6, int(val / vmax * 420 * grow))
+        col = COL.get(it[3] if len(it) > 3 else '', JP); al = int(255 * k)
+        x0, x1, y1, y0 = cx - bw // 2, cx + bw // 2, base_y, base_y - hh
+        f_ = tuple(int(c * 0.92) for c in col); t_ = tuple(min(255, int(c * 1.12)) for c in col); s_ = tuple(int(c * 0.62) for c in col)
+        d2.polygon([(x1, y0), (x1 + dxo, y0 + dyo), (x1 + dxo, y1 + dyo), (x1, y1)], fill=s_ + (al,), outline=(20, 8, 8, al))
+        d2.polygon([(x0, y0), (x1, y0), (x1 + dxo, y0 + dyo), (x0 + dxo, y0 + dyo)], fill=t_ + (al,), outline=(20, 8, 8, al))
+        d2.rectangle((x0, y0, x1, y1), fill=f_ + (al,), outline=(20, 8, 8, al))
+        rows_ = disp.split('\n')
+        for r_i, r_ in enumerate(rows_):
+            d2.text((cx + dxo // 2, y0 + dyo - 40 - 46 * (len(rows_) - 1 - r_i)), r_, font=F(36), fill=(255, 226, 140, al), anchor='mm')
+        for r_i, r_ in enumerate(nm.split('\n')):
+            d2.text((cx + dxo // 2, base_y + 48 + 38 * r_i), r_, font=F(30), fill=(255, 255, 255, al), anchor='mm')
     note = getattr(sc, 'result_note', '')
     if note:
         for r_i, r_ in enumerate(note.split('\n')):

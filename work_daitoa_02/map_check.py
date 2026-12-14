@@ -40,6 +40,27 @@ out.append('■ 前線・領域の多角形の自己交差（u=0〜1を101段階
 # 前線F_uがF0より常に西（band が正しい向き）
 ok = all(r.front_lon(u / 20, lat) <= r.front_lon(0.0, lat) + 1e-9 for u in range(21) for lat in (31.26, 31.30, 31.34, 31.38, 31.42))
 out.append('■ 前線はF0より西にだけ動く（帯が反転しない）：%s' % ('OK' if ok else 'NG'))
+# 黄浦江の西岸／東岸（虹口・江湾・呉淞は西岸にあること）
+def river_lon(lat):
+    pts = r.HUANGPU_LL; best = None
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        if (y1 - lat) * (y2 - lat) <= 0 and y1 != y2: best = x1 + (x2 - x1) * (lat - y1) / (y2 - y1)
+    return best
+out.append('■ 黄浦江の下流（北上して虹口の東で東へ曲がり、呉淞で長江に出る）に対する位置')
+allok = True
+for nm, lon, lat in (('虹口', 121.505, 31.272), ('江湾', 121.510, 31.325), ('呉淞', 121.490, 31.400)):
+    rl = river_lon(lat); west = lon < rl; allok &= west
+    out.append('  %-4s 経度%.3f／川の経度%.3f → %s岸（余裕 %.1fkm）' % (nm, lon, rl, '西' if west else '東', (rl - lon) * 95))
+out.append('  → 虹口・江湾・呉淞が西岸：%s' % ('OK' if allok else 'NG'))
+out.append('  共同租界の東端（CON_LL）が川の西側：%s' % ('OK' if all(p[0] < river_lon(p[1]) for p in r.CON_LL if p[1] > 31.25) else 'NG'))
+out.append('  上海派遣軍・陸戦隊のアイコンが租界内（川の上でない）：%s' % ('OK' if r.pip(r.SHPA_LL, r.CON_LL) and r.pip(r.MARINE_LL, r.CON_LL) else 'NG'))
+# 江湾・呉淞の各時点の前線側
+out.append('■ 江湾・呉淞の前線側（前線は経度、東＝前線の東側）。前線の線は、F0から動いた部分と閘北付近（緯度31.305以南）だけ描く')
+for name, u, pr in STAGES:
+    for nm, lon, lat in (('江湾', 121.510, 31.325), ('呉淞', 121.490, 31.400)):
+        fl = r.front_lon(u, lat)
+        drawn = (lat <= 31.305) or (u > 0 and fl < r.front_lon(0.0, lat) - 0.006)
+        out.append('  %s／%s：前線の経度%.3f → %s側、その地点の前線の線は%s、色は%s' % (name[:12], nm, fl, '東' if lon > fl else '西', '描く' if drawn else '描かない', state(lon, lat, u, pr)))
 # 時点の切り替え（ナレーションと一致させる）
 out.append('■ 時点の切り替え：色分け・前線は1月28日夜の場面（セリフ3）から。上陸地点の朱は「3月1日」の画面の開始から、前線の西への動きはその画面の42%〜終わり、「3日」の画面（日付チップ「3月3日」）では前線は動かさず、5月5日の場面も前線は動かさない。')
 open('map_check.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
