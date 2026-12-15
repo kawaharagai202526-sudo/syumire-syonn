@@ -12,7 +12,7 @@
 0. **N の決定**：`python3 series/tools/state.py n SERIES`。
    - `status` が `before_start` → 「開始前」とだけ報告して終了。`finished` → 「全◯本のシリーズが完了した」と報告して終了。
    - `existing_wip` が true（この回の保存がすでにある）→ 新規に始めず、後半ジョブの手順（下記の 0〜）で `resume` から続ける。
-1. **準備**：`state.py init SERIES N`。`sh series/tools/setup_tts.sh`（AquesTalk。失敗したら `env.md` の代用手順）。`env.md` に従い、参照用の実例（`work_daitoa_43`・`work_germany_33`）を取り出す。
+1. **準備**：`state.py init SERIES N`。`sh series/tools/setup_tts.sh`（AquesTalk。失敗したら `env.md` の代用手順）。`env.md` に従い、参照用の実例（`work_daitoa_43`・`work_germany_33`）を取り出す。あわせて、申し送りファイル（`wip/handoff-SERIES`。無ければ不要）を取り出し、各班に自分の班のファイルを読ませる（`roles.md`）。
    - **保存の動作確認**：init の直後に `state.py save SERIES N "開始"` を実行する。push に失敗したとき（定期ジョブのセッションにこのリポジトリが「許可リポジトリ」として付いていないと、git プロキシが push を拒否する。2回目の実行〔WW2ドイツ第2回の前半、12/12〕で実際にそうなった）は **一括モード**にする：
      - 後半の手順（下の「後半ジョブ」の 1〜6）も同じセッションで**最後まで**続ける。保存できない以上、途中で打ち切ると作業が消える。「後半まで同じセッションでは無理」と自分で判断して止めない（上限に達したときだけ、`roles.md` の手順で止める）。
      - 以後 `save` は試さない（エラーなら無視）。代わりに、**ステップごとの成果物を SendUserFile（status: proactive）で送る**（調査メモ・台本は `s1.script` の後、音声・概要欄の下書きは前半の締めで、監査の指摘一覧も監査のたびに。ファイル名に「_仮」）。止まったときにもその時点の成果物を送ってから終了する。
@@ -34,14 +34,17 @@
 
 0. **再開**：`python3 series/tools/state.py resume SERIES`。
    - `found` が false → 「再開するものなし（または完了済み）」と報告して終了。
+   - ただし、ユーザーが stage が `done` の回のやり直しを指示したときは、終了せずに次のとおり再開する：`git fetch origin wip/SERIES-NN` → `git checkout FETCH_HEAD -- work_SERIES_NN` で作業ディレクトリを取り出し、`python3 series/tools/state.py stage SERIES N 2_running` に戻して、未完了のステップから続ける（mp4・フレームは保存されないので映像は作り直す。音声と台本は保存されている）。
    - true → `path` に作業ディレクトリが復元される。`done_steps` を見て、**未完了のステップから**続ける。`stage` が `1_running` なら前半の残りのステップ（上の 2〜10）から。
-   - あわせて `setup_tts.sh` と `env.md` の参照用の実例の取り出しを行う（前半と同じ）。
+   - あわせて `setup_tts.sh` と `env.md` の参照用の実例の取り出しを行う（前半と同じ）。申し送りファイルの取り出し（`roles.md`）も前半と同じ。
 1. **[s2.build]** 作成班 Sonnet：映像を作る（写真の取得と確認、地図、字幕、注意書き、結果パネル。`team-build.md`）。最初に完成したら、**監査の前に**仮版を SendUserFile（status: proactive）で送る（ファイル名に「_仮」）。
-2. **[s2.audit_video]** 作成班 Opus 監査（最大3ラウンド）。先に `check_video.py` を走らせて結果を渡す。指摘は Sonnet が直し、作り直す。
-3. **[s2.desc_final]** 概要欄班：Sonnet が、地図の注記・使用写真・タイムスタンプを完成動画に合わせて更新 → Opus の最終ラウンド（映像との一致と言語監査）。
-4. **[s2.deliver]** 提出（`delivery.md` の 4-1）。
-5. **[s2.post]** 投稿（`delivery.md` の 4-2。条件を満たすときだけ）。
-6. **[s2.report]** `state.py stage SERIES N done` → `save`。全体の最終報告（`delivery.md` の 4-3。前半の `state.py note` も使う）。
+2. **[s2.audit_video]** 作成班 Opus 監査（最大3ラウンド）。先に `check_video.py` を走らせて結果を渡す。指摘は Sonnet が直し、作り直す。3ラウンドで未合格のときは、`roles.md` に従い、許可をもらえなかった箇所を削除して完成させる（削除でも完成できないときは中断して報告）。
+3. **[s2.desc_final]** 概要欄班：Sonnet が、地図の注記・使用写真・タイムスタンプを完成動画に合わせて更新 → Opus の最終ラウンド（映像との一致と言語監査）。3ラウンドで未合格のときは、許可をもらえなかった箇所を除外して完成させる（`roles.md`）。
+4. **[s2.final_audit]** 最終監査（+1回）：どれかの班が3ラウンドで未合格だった回だけ行う。除外を終えて完成した版に対して、3班とも Opus が行い、投稿の可否を決める（`roles.md`）。3班とも3ラウンド以内に合格した回は不要。否決のときは、投稿せず、ユーザーに報告して動画・音声・概要欄・読み上げ台本を渡す。
+5. **[s2.deliver]** 提出（`delivery.md` の 4-1）。
+6. **[s2.post]** 投稿（`delivery.md` の 4-2。条件を満たすときだけ）。
+7. **[s2.handoff]** 申し送りファイル（`roles.md`）：各班の Sonnet が書き直し、Opus が3ファイルを1回で確認し、`wip/handoff-SERIES` に保存する。投稿の判断が終わったあと、最終報告の前に行う。
+8. **[s2.report]** `state.py stage SERIES N done` → `save`。全体の最終報告（`delivery.md` の 4-3。前半の `state.py note` も使う）。
 
 ## 手動での再実行
 ユーザーが後半ジョブ（stage=2）を手動で再実行したときも、同じ手順で、保存の続きから進む。
