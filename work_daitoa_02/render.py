@@ -215,7 +215,7 @@ def front_runs(u):
         cur = []
         for p in run:
             f0 = front_lon(0.0, p[1])
-            keep = p[1] <= 31.305 or (f0 is not None and p[0] < f0 - 0.006)
+            keep = p[1] <= 31.305 or (f0 is not None and p[0] < f0 - 0.006) or (f0 is None and u > 0.02)      # F0の範囲（北緯31.52）より北は、海岸まで線を通す
             if keep: cur.append(p)
             else:
                 if len(cur) > 1: out.append(cur)
@@ -745,11 +745,12 @@ def render(sc, t):
     if lab_on and cam.d > 3:
         for nm, lon, lat in RIVER_LABELS + SEA_LABELS:
             x, y = M(lon, lat); q = cam.p(x, y, 0.25)
-            if q and abs(x - cam.tx) < rad * 1.3 and abs(y - cam.ty) < rad * 1.3 and not (nm == '蘇州河' and cam.d > 7) and not (nm == '黄浦江' and t >= S('prog')): text(dr, q[:2], nm, 24, (150, 200, 235), sw=3)
+            if q and abs(x - cam.tx) < rad * 1.3 and abs(y - cam.ty) < rad * 1.3 and not (nm == '蘇州河' and cam.d > 7) and not (nm == '黄浦江' and t >= S('prog')):
+                qx = min(max(q[0], 80), W - 80); qy = max(q[1], 450) if nm == '崇明島' else q[1]      # 長江河口は右端で切れない・崇明島は日付チップに接しない
+                text(dr, (qx, qy), nm, 24, (150, 200, 235), sw=3)
     # 共同租界の名札
     if terr['con'] > 0.5 and t < E('start') + 0.2:
-        cx, cy = M(121.455, 31.205)
-        tag(cam, dr, cx, cy, '共同租界（列国の警備区域）', (205, 205, 212), -200, 26)
+        con_tag(cam, dr)
     # ---- 艦艇（日本・朱）：1月22日の派遣 → 虹口の岸へ ----
     draws = []
     if t >= ev['ships'][0] - 0.1:
@@ -792,7 +793,7 @@ def render(sc, t):
         x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍（蔡廷鍇）', CN, -120, 90, 26)
     if S('start') <= t < S('prog') - 0.2 and cam.d < 5:
         x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -130, 90, 26)
-        x, y = M(*MARINE_LL); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, 150, -40, 26)
+        x, y = M(*MARINE_LL); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, 120, -95, 26)
     if S('start') - 0.2 <= t < S('prog') - 0.2 and cam.d < 5:
         hongkou_tag(cam, dr)
     elif S('bg') + 3.0 <= t < ev['s2'][3] + 0.5 and cam.d < 5:
@@ -802,6 +803,8 @@ def render(sc, t):
         rows_ = []
         if t >= a4 + 0.1: rows_.append(('第9師団（植田謙吉）', 1))
         if t >= a4 + 0.7: rows_.append(('混成第24旅団', 1))
+        if t >= a4 + 1.0: rows_.append(('第11師団', 1))
+        if t >= a4 + 1.3: rows_.append(('など', 1))
         if t >= a4 + 1.3: rows_.insert(0, ('上海派遣軍（白川義則）', 0))
         if rows_: tag_stack(cam, dr, *M(*SHPA_LL), rows_, JP, 140, 120, 25, header_slot=(t >= a4 + 0.1))
         if t >= a4 + 0.1:
@@ -811,7 +814,7 @@ def render(sc, t):
         if ev['patch'][0] <= t and u < 0.5: tag_box(cam, dr, xx, yy, '第11師団', JP, 120, -45, 25)
         if t >= a4 + 1.0:
             x, y = cn_xy(u, CN5_LAT); tag_box(cam, dr, x, y, '第5軍（張治中）', CN, -190, -50, 25)
-            x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -190, 92, 25)
+            x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -200, -26, 25)
     # ---- 凡例（結果パネルが出るときにいっしょにフェードアウト） ----
     lk = on * (1.0 - sm((t - (S('res') - 0.5)) / 0.7))
     if lk > 0.01:
@@ -832,6 +835,16 @@ def tag(cam, dr, x, y, s, col, dx=0, size=30, dy=-34):
         wd = dr.textlength(s, font=F(size)) / 2 + 20
         chip(dr, (max(wd + 10, min(W - wd - 10, q[0] + dx)), q[1] + dy), s, size, col)
 
+def con_tag(cam, dr):
+    """共同租界の名札（2行）。租界の南西側に置き、右端が虹口の名札の下に入らない"""
+    q = cam.p(*M(121.455, 31.205), 0.6)
+    if not q: return
+    rows = ['共同租界', '（列国の警備区域）']; f = F(24)
+    wd = max(dr.textlength(r_, font=f) for r_ in rows) + 28; hh = 2 * 30 + 14
+    cx = max(wd / 2 + 10, min(W - wd / 2 - 10, q[0] - 135)); cy = q[1] + 30
+    dr.rounded_rectangle((cx - wd / 2, cy - hh / 2, cx + wd / 2, cy + hh / 2), 12, fill=(10, 20, 36), outline=(205, 205, 212), width=3)
+    for k, r_ in enumerate(rows): dr.text((cx, cy - 15 + 30 * k), r_, font=f, fill=(255, 255, 255), anchor='mm')
+
 def tag_leader(cam, dr, x, y, s, col, dx, dy, size=28):
     """部隊から引き出し線を伸ばして名札を付ける（説明の代わりに地図へ書き込む）"""
     q = cam.p(x, y, 0.23)                      # ピンは地面の高さ（浮いて見えないように）
@@ -848,7 +861,7 @@ def hongkou_tag(cam, dr):
     if not q: return
     rows = ['虹口：日本軍の警備区域', '（列国の分担）']; f = F(22)
     wd = max(dr.textlength(r_, font=f) for r_ in rows) + 28; hh = 2 * 28 + 14
-    cx = q[0] - 20; cy = q[1] + 122
+    cx = q[0] + 25; cy = q[1] + 122
     dr.line([(q[0], q[1]), (cx, cy - hh / 2)], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), (cx, cy - hh / 2)], fill=(205, 205, 212), width=3)
     dr.rectangle((q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8), fill=(205, 205, 212), outline=(255, 255, 255), width=3)
     dr.rounded_rectangle((cx - wd / 2, cy - hh / 2, cx + wd / 2, cy + hh / 2), 12, fill=(10, 20, 36), outline=(205, 205, 212), width=3)
@@ -859,7 +872,7 @@ def tag_stack(cam, dr, x, y, rows, col, dx, dy, size=25, header_slot=True):
     q = cam.p(x, y, 0.23)
     if not q: return
     f = F(size); lh = size + 14
-    n = max(len(rows), 3 if header_slot else len(rows))
+    n = max(len(rows), 5 if header_slot else len(rows))
     wd = max(dr.textlength(('└ ' if lv else '') + tx, font=f) for tx, lv in rows) + 36
     hh = lh * n + 18
     cx = max(wd / 2 + 10, min(W - wd / 2 - 10, q[0] + dx)); cy = q[1] + dy
@@ -874,8 +887,8 @@ def tag_stack(cam, dr, x, y, rows, col, dx, dy, size=25, header_slot=True):
         dr.text((box[0] + 18 + (0 if lv == 0 else 14), yy), ('└ ' if lv else '') + tx, font=f, fill=(255, 255, 255), anchor='lm')
 
 def legend(dr):
-    x0, y0 = 50, 1244
-    dr.rounded_rectangle((x0, y0, x0 + 560, y0 + 150), 14, fill=(8, 16, 30), outline=(110, 150, 190), width=2)
+    x0, y0 = 50, 1210
+    dr.rounded_rectangle((x0, y0, x0 + 560, y0 + 184), 14, fill=(8, 16, 30), outline=(110, 150, 190), width=2)
     rows = [(C_JP, '日本軍の進出範囲（略図）'), (C_CN, '中国軍の展開範囲（略図）'), (C_CON, '共同租界（列国の警備区域）')]
     for k, (col, txt) in enumerate(rows):
         yy = y0 + 24 + 34 * k
@@ -884,6 +897,9 @@ def legend(dr):
     yy = y0 + 24 + 34 * 3
     dr.line([(x0 + 18, yy), (x0 + 50, yy)], fill=(18, 22, 30), width=9); dr.line([(x0 + 18, yy), (x0 + 50, yy)], fill=(246, 238, 208), width=5)
     dr.text((x0 + 66, yy), '前線（おおよその位置・略図）', font=F(26), fill=(255, 255, 255), anchor='lm')
+    yy = y0 + 24 + 34 * 4
+    dr.rectangle((x0 + 18, yy - 12, x0 + 50, yy + 12), fill=LAND_TOP, outline=(235, 235, 235), width=2)
+    dr.text((x0 + 66, yy), '色なし：時点を確認できず塗っていない', font=F(26), fill=(255, 255, 255), anchor='lm')
 
 # ---------- 字幕（timeline.json の画面割りを使う。時刻は音声の実測の無音に合わせる） ----------
 def find_gaps(voice_path, start, end, min_gap=0.14, thr=0.012):
@@ -937,9 +953,11 @@ def overlays(sc, t, img, cam):
         k = min(sm((t - 0.3) / 0.4), 1 - sm((t - 5.1) / 0.4))
         if k > 0.01:
             ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-            fs = fit_font(sc.notice_open, 30, W - 200, 26)
-            d.rounded_rectangle((60, 425, W - 60, 505), 16, fill=(40, 30, 10, int(225 * k)), outline=(255, 214, 102, int(255 * k)), width=3)
-            d.text((W // 2, 465), sc.notice_open, font=F(fs), fill=(255, 240, 205, int(255 * k)), anchor='mm')
+            nl = sc.notice_open.split('。', 1); nl = [nl[0] + '。', nl[1]] if len(nl) > 1 and nl[1] else [sc.notice_open]      # 2行（28〜30px）
+            fs = min(30, min(fit_font(x_, 30, W - 160, 28) for x_ in nl))
+            hb = 20 + 40 * len(nl)
+            d.rounded_rectangle((60, 425, W - 60, 425 + hb), 16, fill=(40, 30, 10, int(225 * k)), outline=(255, 214, 102, int(255 * k)), width=3)
+            for j_, x_ in enumerate(nl): d.text((W // 2, 425 + 10 + 20 + 40 * j_), x_, font=F(fs), fill=(255, 240, 205, int(255 * k)), anchor='mm')
             img = Image.alpha_composite(img, ov)
     img = photo_cards(sc, t, img)
     img = pin_cards(sc, t, img, cam)
