@@ -4,7 +4,7 @@
 #        AUDIO_DIR=フォルダ build.sh   … 01.mp3〜NN.mp3（1セリフ1ファイル）の音声で作る  ※ /tmp/tts に pyopenjtalk numpy pillow が入っている前提
 set -e
 cd "$(dirname "$0")"
-PY=/tmp/tts/bin/python
+PY=python3
 if [ "$SKIP_AUDIO" = "1" ]; then
   :                                                      # 既存の out/voice.wav と out/timings.json をそのまま使う（再合成しない）
 elif [ -n "$AUDIO_DIR" ]; then
