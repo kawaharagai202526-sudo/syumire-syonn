@@ -9,7 +9,7 @@
   python3 series/tools/state.py note SERIES N 文章       最終報告に使うメモを追記する（監査で直した点など）
   python3 series/tools/state.py show SERIES N            state.json を表示する
   python3 series/tools/state.py save SERIES N [メッセージ] 作業ディレクトリを wip/SERIES-NN ブランチへ保存（push）する
-  python3 series/tools/state.py resume SERIES            最新の wip ブランチから作業ディレクトリを取り出す（後半ジョブ・再実行用）
+  python3 series/tools/state.py resume SERIES            最新の「未完了の」wip ブランチ（stage が done のものは飛ばす）から作業ディレクトリを取り出す
 
 保存のしくみ: 作業中のブランチ・インデックス・作業ツリーには触れず、一時インデックスで
 「origin の main（または前回の wip）＋ work_SERIES_NN/」のコミットを作って wip/SERIES-NN へ push する。
@@ -26,8 +26,8 @@ import time
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 SERIES = {
-    "daitoa": {"start": datetime.date(2026, 12, 4), "total": 53},    # 2026-12-04(金)=第1回
-    "germany": {"start": datetime.date(2026, 12, 5), "total": 55},   # 2026-12-05(土)=第1回
+    "daitoa": {"start": datetime.date(2026, 12, 18), "total": 53},   # 2026-12-18(金)=第1回
+    "germany": {"start": datetime.date(2026, 12, 19), "total": 55},  # 2026-12-19(土)=第1回
 }
 EXCLUDE = ["out/frames", "out/check", "node_modules", "__pycache__", "*.mp4", "*.mov", "*.webm"]
 MAX_FILE_MB = 20
@@ -188,25 +188,40 @@ def cmd_save(series, n, message="checkpoint"):
 
 
 def cmd_resume(series):
+    """最新の「未完了の」wip を取り出す。stage が done の wip（完了済みの回・試作）は飛ばす。
+    N が最大の wip が完了済みでも、より小さい N の未完了の保存を見つけられるようにするため。"""
     wips = remote_wip(series)
     if not wips:
         print(json.dumps({"found": False, "reason": "wip ブランチなし"}, ensure_ascii=False))
         return
-    n = max(wips)
-    br = branch(series, n)
-    sh(["git", "fetch", "-q", "origin", f"refs/heads/{br}"])
-    sha = sh(["git", "rev-parse", "FETCH_HEAD"]).stdout.strip()
-    # 作業ツリー・インデックスには触れず、作業ディレクトリだけを展開する
-    arc = subprocess.run(["git", "archive", sha, wdir(series, n)], capture_output=True)
-    if arc.returncode != 0:
-        die(f"git archive 失敗: {arc.stderr.decode()[:300]}")
-    subprocess.run(["tar", "-x"], input=arc.stdout, check=True)
-    st = load(series, n)
-    if st.get("stage") == "done":
-        print(json.dumps({"found": False, "reason": f"第{n}回は完了済み", "n": n}, ensure_ascii=False))
+    skipped = {"done": [], "no_state": []}
+    for n in sorted(wips, reverse=True):
+        br = branch(series, n)
+        sh(["git", "fetch", "-q", "origin", f"refs/heads/{br}"])
+        sha = sh(["git", "rev-parse", "FETCH_HEAD"]).stdout.strip()
+        r = sh(["git", "show", f"{sha}:{spath(series, n)}"], check=False)
+        try:
+            stage = json.loads(r.stdout).get("stage") if r.returncode == 0 else None
+        except ValueError:
+            stage = None
+        if r.returncode != 0 or stage is None:
+            skipped["no_state"].append(n)
+            continue
+        if stage == "done":
+            skipped["done"].append(n)
+            continue
+        # 作業ツリー・インデックスには触れず、作業ディレクトリだけを展開する
+        arc = subprocess.run(["git", "archive", sha, wdir(series, n)], capture_output=True)
+        if arc.returncode != 0:
+            die(f"git archive 失敗: {arc.stderr.decode()[:300]}")
+        subprocess.run(["tar", "-x"], input=arc.stdout, check=True)
+        st = load(series, n)
+        print(json.dumps({"found": True, "n": n, "branch": br, "stage": st.get("stage"),
+                          "done_steps": sorted(st.get("steps", {})), "path": wdir(series, n),
+                          "skipped": skipped}, ensure_ascii=False))
         return
-    print(json.dumps({"found": True, "n": n, "branch": br, "stage": st.get("stage"),
-                      "done_steps": sorted(st.get("steps", {})), "path": wdir(series, n)}, ensure_ascii=False))
+    print(json.dumps({"found": False, "reason": "未完了の保存なし（すべて完了済み）", "skipped": skipped},
+                     ensure_ascii=False))
 
 
 def main():

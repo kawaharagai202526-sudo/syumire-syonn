@@ -11,7 +11,7 @@
 
 0. **N の決定**：`python3 series/tools/state.py n SERIES`。
    - `status` が `before_start` → 「開始前」とだけ報告して終了。`finished` → 「全◯本のシリーズが完了した」と報告して終了。
-   - `existing_wip` が true（この回の保存がすでにある）→ 新規に始めず、後半ジョブの手順（下記の 0〜）で `resume` から続ける。
+   - `existing_wip` が true（この回の保存がすでにある）→ 新規に始めず、後半ジョブの手順（下記の 0〜）で `resume` から続ける。stage が done の保存（完成済みの回、または開始前の試作）があるときは、`resume` が「完了済み」を返して終了する（作り直したいときは、ユーザーがその `wip/SERIES-NN` を消す）。`resume` は stage が done の wip を飛ばし、未完了のもののうち N が最大のものを取り出す。
 1. **準備**：`state.py init SERIES N`。`sh series/tools/setup_tts.sh`（AquesTalk。失敗したら `env.md` の代用手順）。`env.md` に従い、参照用の実例（`work_daitoa_43`・`work_germany_33`）を取り出す。あわせて、申し送りファイル（`wip/handoff-SERIES`。無ければ不要）を取り出し、各班に自分の班のファイルを読ませる（`roles.md`）。
    - **保存の動作確認**：init の直後に `state.py save SERIES N "開始"` を実行する。push に失敗したとき（定期ジョブのセッションにこのリポジトリが「許可リポジトリ」として付いていないと、git プロキシが push を拒否する。2回目の実行〔WW2ドイツ第2回の前半、12/12〕で実際にそうなった）は **一括モード**にする：
      - 後半の手順（下の「後半ジョブ」の 1〜6）も同じセッションで**最後まで**続ける。保存できない以上、途中で打ち切ると作業が消える。「後半まで同じセッションでは無理」と自分で判断して止めない（上限に達したときだけ、`roles.md` の手順で止める）。
