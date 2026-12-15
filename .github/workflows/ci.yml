@@ -1,0 +1,63 @@
+name: CI
+
+# 仕様（series/）と道具（series/tools/）の検査。動画の生成や投稿はしない。
+# 認証情報は使わず、リポジトリを読むだけ（contents: read）。
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spec:
+    name: 仕様と道具の検査
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 道具の文法（Python）
+        run: |
+          set -eu
+          for f in series/tools/*.py; do
+            python3 -I -c "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1])" "$f"
+            echo "ok  $f"
+          done
+
+      - name: 道具の文法（Node.js）
+        run: |
+          set -eu
+          for f in series/tools/*.mjs; do
+            node --check "$f"
+            echo "ok  $f"
+          done
+
+      - name: 道具の文法（シェル）
+        run: |
+          set -eu
+          for f in series/tools/*.sh; do
+            sh -n "$f"
+            echo "ok  $f"
+          done
+
+      - name: 単体テスト（series/tools/test_*.py があるとき）
+        run: |
+          set -eu
+          if ls series/tools/test_*.py >/dev/null 2>&1; then
+            git config --global user.name ci
+            git config --global user.email ci@example.invalid
+            python3 -m unittest discover -s series/tools -p 'test_*.py' -v
+          else
+            echo "単体テストはまだない（スキップ）"
+          fi
+
+      - name: 仕様の整合（参照・開始日・テーマ一覧・エージェント定義・秘密情報）
+        run: python3 -I series/tools/check_spec.py

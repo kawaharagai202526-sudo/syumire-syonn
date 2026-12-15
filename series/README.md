@@ -40,6 +40,7 @@
 | `python3 series/tools/mix_lines.py lines.json audio out` | 音声のミックスと実測タイムライン（`out/voice.wav`、`out/timings.json`） |
 | `cd /tmp/aq && node k2k.mjs /path/lines.json` | 各 reading の音声記号列（言語監査用） |
 | `python3 series/tools/check_video.py out/final.mp4 --timings out/timings.json --frames out/check` | 動画の機械チェックとフレーム書き出し |
+| `python3 series/tools/check_spec.py` | 仕様の整合チェック（参照先・開始日と全回数・テーマ一覧・エージェント定義・秘密情報）。プルリクエストと `main` への push で GitHub Actions（`.github/workflows/ci.yml`）が自動で実行する |
 
 ## このフォルダの直し方
 決まりごとを変えるときは、命令文（スケジュールタスク）ではなく、ここのファイルを直す。次の回から自動で反映される。
