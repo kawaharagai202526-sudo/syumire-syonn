@@ -49,7 +49,7 @@ CON = MP(CON_LL)
 CITIES = [('zhabei', '閘北', 121.455, 31.285, (14, -40)), ('hongkou', '虹口', 121.505, 31.272, (-34, 52)),
           ('jiangwan', '江湾', 121.510, 31.325, (6, -30)), ('wusong', '呉淞', 121.490, 31.400, (-66, -12)),
           ('nanxiang', '南翔', 121.31, 31.29, (56, -4)), ('jiading', '嘉定', 121.25, 31.38, (0, -30)),
-          ('qilikou', '七了口', 121.215, 31.565, (-84, 6))]
+          ('qilikou', '七了口', 121.215, 31.565, (12, 46))]
 RIVER_LABELS = [('黄浦江', 121.50, 31.19), ('蘇州河', 121.33, 31.25)]
 SEA_LABELS = [('長江河口', 121.82, 31.34), ('崇明島', 121.70, 31.69)]
 
@@ -61,6 +61,7 @@ FRONT = {
  1: [(121.05,31.75),(121.13,31.62),(121.18,31.50),(121.215,31.40),(121.255,31.32),(121.27,31.29),(121.335,31.252)],
 }
 QILIKOU = (121.215, 31.565)                  # 七了口（上陸地点）。長江南岸の海岸線上の点（略図）
+PATCH_N = 60                                 # 上陸地点の範囲の多角形の頂点数
 PATCH_R = 0.62                               # 上陸地点まわりの朱の範囲（地図座標の半径）
 CLOSE_LAT = 31.252                           # 青の範囲の南の縁（蘇州河の北側）
 
@@ -103,7 +104,16 @@ def region_polys(u, patch_r, on):
     patch = None
     if patch_r > 0.01:
         cx, cy = M(*QILIKOU)
-        patch = [(cx + patch_r * math.cos(a / 20 * 2 * math.pi), cy + patch_r * math.sin(a / 20 * 2 * math.pi)) for a in range(20)]
+        patch = []
+        w_clip = sm((u - 0.7) / 0.3)                          # 前線が上陸地点を通り過ぎるころから、上陸地点の範囲を前線の東側へ切り取る（u=1で完全に東側）
+        for a in range(PATCH_N):
+            px, py = cx + patch_r * math.cos(a / PATCH_N * 2 * math.pi), cy + patch_r * math.sin(a / PATCH_N * 2 * math.pi)
+            if w_clip > 0:
+                fl = front_lon(u, 31.2 + py / K)
+                if fl is not None:
+                    fx = M(fl, 31.2)[0]
+                    px += w_clip * (max(px, fx) - px)         # 前線より西（青の側）に出る頂点は前線の上へ寄せる
+            patch.append((px, py))
     return blue, band, patch
 
 # ---------- カメラ ----------
@@ -741,6 +751,7 @@ def render(sc, t):
         q = cam.p(x, y, 0.25)
         if q:
             dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(250, 240, 200), outline=(20, 20, 20), width=2)
+            if key == 'qilikou' and 0.3 < u < 0.93: continue          # 前線が七了口の文字の上を通る間は、文字を出さない（点は残す）
             text(dr, (q[0] + ox * (1 if cam.d > 6 else 1.0), q[1] + oy), nm, 26 if cam.d < 6 else 24, (240, 245, 225), sw=3)
     if lab_on and cam.d > 3:
         for nm, lon, lat in RIVER_LABELS + SEA_LABELS:
@@ -814,7 +825,7 @@ def render(sc, t):
         if ev['patch'][0] <= t and u < 0.5: tag_box(cam, dr, xx, yy, '第11師団', JP, 120, -45, 25)
         if t >= a4 + 1.0:
             x, y = cn_xy(u, CN5_LAT); tag_box(cam, dr, x, y, '第5軍（張治中）', CN, -190, -50, 25)
-            x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -200, -26, 25)
+            x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -200, -10, 25)
     # ---- 凡例（結果パネルが出るときにいっしょにフェードアウト） ----
     lk = on * (1.0 - sm((t - (S('res') - 0.5)) / 0.7))
     if lk > 0.01:
@@ -899,7 +910,7 @@ def legend(dr):
     dr.text((x0 + 66, yy), '前線（おおよその位置・略図）', font=F(26), fill=(255, 255, 255), anchor='lm')
     yy = y0 + 24 + 34 * 4
     dr.rectangle((x0 + 18, yy - 12, x0 + 50, yy + 12), fill=LAND_TOP, outline=(235, 235, 235), width=2)
-    dr.text((x0 + 66, yy), '色なし：時点を確認できず塗っていない', font=F(26), fill=(255, 255, 255), anchor='lm')
+    dr.text((x0 + 66, yy), '色なし：確認できず塗っていない', font=F(26), fill=(255, 255, 255), anchor='lm')
 
 # ---------- 字幕（timeline.json の画面割りを使う。時刻は音声の実測の無音に合わせる） ----------
 def find_gaps(voice_path, start, end, min_gap=0.14, thr=0.012):

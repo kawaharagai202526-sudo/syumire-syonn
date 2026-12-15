@@ -72,6 +72,20 @@ for k in range(0, 101):
     if not inred or (u > 0.4 and (dj < 6.5 or dn < 5)): bad += 1
 out.append('■ 第11師団のアイコン（u=0〜1の101段階）が朱の範囲の中にあり、嘉定の点から6.5km・南翔の点から5km以上離れる：違反 %d 件（最小の距離 %.1fkm）' % (bad, mn))
 out.append('■ 虹口の文字（点の下）・名札（点の下に置き、引き出し線で虹口の点を指す）は黄浦江の西側（川の経度 %.3f／虹口の点 121.505／名札の中心はその西〜真下）' % river_lon(31.272))
+# 上陸地点の朱の範囲が、前線F_uより西（青の側）に出ないこと（前線が通り過ぎた後：u=0.95〜1。辺の上も20点ずつ調べる）
+def patch_overshoot(u, clip=True):
+    blue, band, patch = r.region_polys(u, r.PATCH_R, 1); mx = 0.0; cx, cy = r.M(*r.QILIKOU)
+    if not clip: patch = [(cx + r.PATCH_R * math.cos(a / 60 * 2 * math.pi), cy + r.PATCH_R * math.sin(a / 60 * 2 * math.pi)) for a in range(60)]
+    for i in range(len(patch)):
+        a, b = patch[i], patch[(i + 1) % len(patch)]
+        for k in range(21):
+            x = a[0] + (b[0] - a[0]) * k / 20; y = a[1] + (b[1] - a[1]) * k / 20
+            fl = r.front_lon(u, 31.2 + y / r.K)
+            if fl is not None: mx = max(mx, (r.M(fl, 31.2)[0] - x) / r.K * 95)       # 前線より西に出た距離（km）
+    return mx
+ov = {k: patch_overshoot(k / 100) for k in range(95, 101)}
+out.append('■ 上陸地点の朱の範囲が前線の外（西側）に出る最大の距離（u=0.95〜1.00）：%s km → %s' % (' / '.join('%.2f' % v for v in ov.values()), 'OK（0.2km以下＝画面で数px以下）' if max(ov.values()) < 0.2 else 'NG'))
+out.append('  （参考）切り取りなしでは u=1 で %.1f km（画面で約15px）出る。u=0.7から前線の東側へ切り取り、u=1で完全に東側。七了口の文字は点の右下（朱の側）に置き、前線が文字の上を通る u=0.3〜0.93 の間は文字を出さない。' % patch_overshoot(1.0, False))
 # 時点の切り替え（ナレーションと一致させる）
 out.append('■ 時点の切り替え：色分け・前線は1月28日夜の場面（セリフ3）から。上陸地点の朱は「3月1日」の画面の開始から、前線の西への動きはその画面の42%〜終わり、「3日」の画面（日付チップ「3月3日」）では前線は動かさず、5月5日の場面も前線は動かさない。')
 open('map_check.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
