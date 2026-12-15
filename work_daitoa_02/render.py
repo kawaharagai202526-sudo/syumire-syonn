@@ -745,13 +745,12 @@ def render(sc, t):
         if key in ('nanxiang', 'jiading', 'qilikou') and t < S('prog') - 0.1: continue
         if key == 'hongkou' and cam.d < 5: continue
         if key in ('jiangwan', 'wusong') and cam.d > 6 and t >= S('prog') - 0.1: continue      # 3月以降の俯瞰では、述べない地名を出さない（名札と重なるため）
-        if key == 'qilikou' and t >= ev['s4'][1] + 0.2: pass
         x, y = M(lon, lat)
         if abs(x - cam.tx) > rad * 1.25 or abs(y - cam.ty) > rad * 1.25: continue
         q = cam.p(x, y, 0.25)
         if q:
             dr.ellipse((q[0] - 7, q[1] - 7, q[0] + 7, q[1] + 7), fill=(250, 240, 200), outline=(20, 20, 20), width=2)
-            if key == 'qilikou' and 0.3 < u < 0.93: continue          # 前線が七了口の文字の上を通る間は、文字を出さない（点は残す）
+            if key == 'qilikou': continue          # 七了口は地名の文字を出さない（点だけ。第5軍の名札に隠れるため）
             text(dr, (q[0] + ox * (1 if cam.d > 6 else 1.0), q[1] + oy), nm, 26 if cam.d < 6 else 24, (240, 245, 225), sw=3)
     if lab_on and cam.d > 3:
         for nm, lon, lat in RIVER_LABELS + SEA_LABELS:
