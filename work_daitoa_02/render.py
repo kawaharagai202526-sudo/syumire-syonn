@@ -793,7 +793,7 @@ def render(sc, t):
         x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍（蔡廷鍇）', CN, -120, 90, 26)
     if S('start') <= t < S('prog') - 0.2 and cam.d < 5:
         x, y = cn_xy(u, CN19_LAT); tag_box(cam, dr, x, y, '第19路軍', CN, -130, 90, 26)
-        x, y = M(*MARINE_LL); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, 120, -95, 26)
+        x, y = M(*MARINE_LL); tag_box(cam, dr, x, y, '日本軍（陸戦隊）', JP, -60, 250, 26)
     if S('start') - 0.2 <= t < S('prog') - 0.2 and cam.d < 5:
         hongkou_tag(cam, dr)
     elif S('bg') + 3.0 <= t < ev['s2'][3] + 0.5 and cam.d < 5:
@@ -861,7 +861,7 @@ def hongkou_tag(cam, dr):
     if not q: return
     rows = ['虹口：日本軍の警備区域', '（列国の分担）']; f = F(22)
     wd = max(dr.textlength(r_, font=f) for r_ in rows) + 28; hh = 2 * 28 + 14
-    cx = q[0] + 25; cy = q[1] + 122
+    cx = q[0] + 120; cy = q[1] + 122
     dr.line([(q[0], q[1]), (cx, cy - hh / 2)], fill=(18, 22, 30), width=7); dr.line([(q[0], q[1]), (cx, cy - hh / 2)], fill=(205, 205, 212), width=3)
     dr.rectangle((q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8), fill=(205, 205, 212), outline=(255, 255, 255), width=3)
     dr.rounded_rectangle((cx - wd / 2, cy - hh / 2, cx + wd / 2, cy + hh / 2), 12, fill=(10, 20, 36), outline=(205, 205, 212), width=3)
