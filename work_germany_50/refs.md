@@ -45,7 +45,7 @@
 | #3 | 背景：ドイツが始めた戦争の末期。目的：ソ連軍の進撃を助ける狙いもあったとされる | 背景＝報告書 p.70（「von Deutschland ausgegangenen Krieges」）。目的＝KAS（英参謀長の検討、1945年1月26日のチャーチルの主張） |
 | #4 | 死者は最大約2万5千人。2010年、市の歴史家委員会の報告 | 報告書 p.67（「bis zu 25.000 Menschen getötet」） |
 | #5 | 10万人以上の数字は、当時のドイツの宣伝などで広まったが、報告書は裏づけを見いだせなかった | 報告書 p.19（1945年3月7日 外務省報道部→在ベルン公使館「Eher 200.000 als 100.000」）、p.18〜20（宣伝・市民の手紙・戦後の記述）、p.69（100,000以上の論拠は見いだせない） |
-| #6 | 死者に市民・軍人のほか、ドイツが働かせた強制労働者、収容所の囚人、捕虜も含まれる | 報告書 p.70（「Zivilisten und Militärangehörige, … Zwangsarbeiter, Häftlinge und Kriegsgefangene」）、p.42（Zwangsarbeiter の区分） |
+| #6 | 死者に市民・軍人のほか、ドイツが働かせた強制労働者、囚人、捕虜も含まれる | 報告書 p.70（「Zivilisten und Militärangehörige, … Zwangsarbeiter, Häftlinge und Kriegsgefangene」）、p.42（Zwangsarbeiter の区分） |
 | #7 | 攻撃が必要だったか、戦争犯罪か。評価は今も分かれる | KAS（戦争犯罪かどうかは「bis heute keine Einigkeit」。赤軍は「kaum Unterstützung」を必要としなかった） |
 | #8 | 次回は第51回「レマーゲン鉄橋とライン川の渡河」、来週土曜 | series.md テーマ一覧51、「次回は来週土曜」 |
 

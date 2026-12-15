@@ -68,21 +68,21 @@ CITIES = [
  ('berlin',   'ベルリン',   13.40, 52.52, (0, -34),   26),
  ('leipzig',  'ライプツィヒ', 12.37, 51.34, (-100, 8),  16),
  ('prague',   'プラハ',     14.42, 50.08, (62, 34),   16),
- ('london',   'ロンドン',   -0.13, 51.51, (-8, 38),   26),
+ ('london',   'ロンドン',   -0.13, 51.51, (-70, 4),   26),
  ('paris',    'パリ',       2.35, 48.86,  (0, 32),    26),
  ('hamburg',  'ハンブルク', 9.99,  53.55, (0, -34),   16),
  ('remagen',  'レマーゲン', 7.23,  50.57, (-92, 4),   99),
 ]
 SEA_LABELS = [('北海', 3.0, 55.6), ('バルト海', 18.0, 55.6), ('大西洋', -8.0, 47.0), ('地中海', 8.0, 38.5), ('黒海', 35.0, 43.3)]
-COUNTRY_LABELS = [('イギリス', -2.0, 53.0), ('フランス', 2.0, 46.8), ('ドイツ', 8.6, 49.3), ('イタリア', 12.0, 43.0)]
+COUNTRY_LABELS = [('イギリス', -2.0, 53.0), ('フランス', 2.0, 46.8), ('ドイツ', 8.6, 48.1), ('イタリア', 12.0, 43.0)]
 RIVER_LABELS = {'elbe': ('エルベ川', 10.5, 52.6), 'rhine': ('ライン川', 8.45, 49.55)}
 
 # 爆撃機の簡易模型の進路（略図。出発点は英国、目標はドレスデン）
 DRES = (13.74, 51.05)
-R_RAF = MP([(0.2, 52.3), (4.0, 52.4), (8.5, 51.9), (12.0, 51.3), DRES])
+R_RAF = MP([(0.2, 52.3), (4.0, 52.4), (8.5, 52.1), (11.6, 51.9), DRES])      # 終盤はライプツィヒの北側を通る（名札に重ねない）
 R_USA = MP([(0.5, 50.9), (4.5, 50.2), (9.0, 50.5), (12.3, 50.8), DRES])
-# ソ連軍の進撃の向きを示す矢印（東から。矢の先は、2月上旬にソ連軍がオーデル川に達していた線より十分に東）
-R_SOV = MP([(35.0, 52.6), (30.5, 52.3), (26.0, 51.9), (22.5, 51.6), (19.6, 51.4)])
+# ソ連軍の進撃の向きを示す矢印（東から。始点はヴィスワ川付近＝東経21度前後、矢の先はブレスラウ（東経17.0度）より西の東経16.3度）。前線の線ではない
+R_SOV = MP([(21.6, 51.95), (20.0, 51.75), (18.2, 51.5), (16.3, 51.3)])
 
 # ---------- カメラ ----------
 FPX = 1000.0
@@ -264,8 +264,8 @@ def cam_keys(sc):
         (S(2) + 6.2, (*M(9.0, 51.3), 14, 56)),
         (E(2),       (D[0] - 0.1, D[1] + 0.1, 8.5, 54)),
         (S(3),       (D[0] - 0.1, D[1] + 0.1, 8.5, 54)),
-        (S(3) + 2.2, (*M(21.0, 51.6), 18, 56)),
-        (E(3),       (*M(23.0, 51.6), 20, 56)),
+        (S(3) + 2.2, (*M(18.0, 51.6), 10.5, 56)),
+        (E(3),       (*M(17.8, 51.6), 11.0, 56)),
         (S(4),       (*M(15.0, 51.3), 11, 55)),
         (S(7),       (D[0], D[1], 8.5, 54)),
         (S(7) + 1.5, (D[0], D[1], 7.5, 52)),
@@ -332,31 +332,32 @@ def render(sc, t):
         planes = []
         for k in range(n):
             lag = 0.0 if k == 0 else 0.22 / (len(route) - 1) * (len(route) - 1) / 5.0
-            x, y, hd = route_pos(route, max(0.0, ph - (0.0 if k == 0 else 0.10)))
-            side = (0, 0.8, -0.8)[k] * cam.d * 0.035
+            x, y, hd = route_pos(route, max(0.0, ph - (0.0 if k == 0 else 0.34)))
+            side = (0, 1.55, -1.55)[k] * cam.d * 0.035
             planes.append((y, x - math.sin(hd) * side, y + math.cos(hd) * side, hd))
         for _, px, py, hd in sorted(planes, key=lambda a: -a[2]):
             draw_plane(dr, cam, px, py, hd, col, 1.8)
     # ---- ソ連軍の進撃（向きだけを示す矢印。前線の線は描かない） ----
-    if S(3) - 0.2 <= t < S(4) + 0.3:
+    if S(3) - 0.2 <= t < S(4) - 0.3:                          # 結果パネルを出す前に消す
         pu = sc.lin(3, t, 0.0, 0.55)
         a_on = sm((t - (S(3) - 0.2)) / 0.5)
         if a_on > 0.02:
             draw_trail(dr, cam, R_SOV, max(0.02, pu * (len(R_SOV) - 1)), C_SOV_ARROW, False, 14, arrow=True, head=44)
-            x, y, _ = route_pos(R_SOV, 1.6)
-            tag(cam, dr, x, y, 'ソ連軍の進撃', C_SOV_ARROW, -56, 30)
+            if pu * (len(R_SOV) - 1) >= 1.3:
+                x, y, _ = route_pos(R_SOV, 1.3)
+                tag(cam, dr, x, y, 'ソ連軍の進撃', C_SOV_ARROW, -56, 30)
     # ---- 都市ピン（位置は緯度経度から。色は陣営を表さない） ----
     for key, nm, lon, lat, (ox, oy), dmax in CITIES:
         if key == 'dresden': on = 1.0
         elif key == 'remagen': on = sm((t - (S(8) - 0.3)) / 0.5)
-        else: on = 1.0 if (S(2) + 0.5 <= t < S(7) - 0.4) else 0.0
+        else: on = 1.0 if (S(2) + 0.5 <= t < S(4) - 0.3) else 0.0      # 結果パネルを出す前に消す
         if on < 0.05: continue
         pin(cam, dr, lon, lat, key == 'dresden')
         if cam.d > dmax or (key == 'dresden' and t < S(2) + 0.3): continue
         if key != 'dresden' and cam.d > 14 and key in ('leipzig', 'prague', 'hamburg'): continue
         q = cam.p(*M(lon, lat), ZG)
-        if not q: continue
-        if key == 'dresden': chip(dr, (q[0] + ox, q[1] + oy), nm, 34, GOLD)
+        if not q or q[0] + ox < 80: continue                      # 名札が画面の左端で切れるときは出さない
+        if key == 'dresden': chip(dr, (q[0] - 105, q[1] + 46), nm, 34, GOLD)      # ベルリン・プラハ・ライプツィヒのピンに重ならない左下
         else: text(dr, (q[0] + ox, q[1] + oy), nm, 27 if cam.d < 14 else 24, (240, 245, 225), sw=3)
     # ---- 地図の注記（前線・支配地域は描かないことの明示） ----
     d_note = (10, 14, 26, 150)
@@ -411,31 +412,48 @@ def fit_font(s, size, maxw, lo=22):
     while size > lo and mdr.textlength(s, font=F(size)) > maxw: size -= 2
     return size
 
+def draw_fade(img, g, fn, box):
+    """fn(ImageDraw) で不透明に描いた部品を、別レイヤーで g 倍に薄めて重ねる（半透明の塗りが下の暗さを上書きしない）。img は RGBA で、その場で書き換える。"""
+    if g <= 0.004: return img
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); fn(ImageDraw.Draw(lay))
+    x0, y0, x1, y1 = [int(v) for v in box]
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+    c = lay.crop((x0, y0, x1, y1))
+    if g < 0.996: c.putalpha(c.getchannel('A').point(lambda v: int(v * g)))
+    img.alpha_composite(c, (x0, y0))
+    return img
+
 def overlays(sc, t, img, cam):
     img = img.convert('RGBA')
+    if sc.S(4) - 0.4 <= t < sc.S(7) + 0.6:
+        img = result_bg(sc, t, img)                              # 結果パネルの背景（不透明）。タイトル枠・日付チップはその上に出す
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rounded_rectangle((60, 150, W - 60, 330), 24, fill=(6, 14, 28, 200), outline=(120, 170, 210, 255), width=3)
-    d.text((W // 2, 200), sc.series, font=F(38), fill=(190, 215, 240), anchor='mm')
-    d.text((W // 2, 275), sc.theme, font=F(fit_font(sc.theme, 84, W - 160)), fill=(255, 255, 255), anchor='mm', stroke_width=2, stroke_fill=(10, 20, 40))
-    ch = sc.date_chip(t)
-    if ch and t < sc.S(7) - 0.1:
-        f = F(34); bb = d.textbbox((W // 2, 385), ch, font=f, anchor='mm')
-        d.rounded_rectangle((bb[0] - 18, bb[1] - 8, bb[2] + 18, bb[3] + 8), 14, fill=(12, 24, 44, 220), outline=(255, 214, 102, 255), width=2)
-        d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
-    img = Image.alpha_composite(img, ov)
-    # 動画の最初の注意書き（歴史の解説であること）：約0.5〜5.5秒
+    if True:
+        d.rounded_rectangle((60, 150, W - 60, 330), 24, fill=(6, 14, 28, 200), outline=(120, 170, 210, 255), width=3)
+        d.text((W // 2, 200), sc.series, font=F(38), fill=(190, 215, 240), anchor='mm')
+        d.text((W // 2, 275), sc.theme, font=F(fit_font(sc.theme, 84, W - 160)), fill=(255, 255, 255), anchor='mm', stroke_width=2, stroke_fill=(10, 20, 40))
+        ch = sc.date_chip(t)
+        if ch and t < sc.S(7) - 0.1:
+            f = F(34); bb = d.textbbox((W // 2, 385), ch, font=f, anchor='mm')
+            d.rounded_rectangle((bb[0] - 18, bb[1] - 8, bb[2] + 18, bb[3] + 8), 14, fill=(12, 24, 44, 255), outline=(255, 214, 102, 255), width=2)
+            d.text((W // 2, 385), ch, font=f, fill=(255, 226, 140), anchor='mm')
+        img = Image.alpha_composite(img, ov)
+    # 動画の最初の注意書き（歴史の解説であること）：約0.5〜5.5秒。2行・30px
     if getattr(sc, 'notice_open', ''):
         k = min(sm((t - 0.2) / 0.4), 1 - sm((t - (sc.S(sc.roles['bg']) - 0.4)) / 0.4))
         if k > 0.01:
-            ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-            fs = fit_font(sc.notice_open, 30, W - 200)
-            d.rounded_rectangle((60, 400, W - 60, 480), 16, fill=(40, 30, 10, int(225 * k)), outline=(255, 214, 102, int(255 * k)), width=3)
-            d.text((W // 2, 440), sc.notice_open, font=F(max(26, fs - 4)), fill=(255, 240, 205, int(255 * k)), anchor='mm')
-            img = Image.alpha_composite(img, ov)
+            parts = sc.notice_open.split('。', 1)
+            rows = [parts[0] + '。', parts[1]] if len(parts) == 2 and parts[1] else [sc.notice_open]
+            def fn(d):
+                d.rounded_rectangle((60, 400, W - 60, 400 + 40 + 46 * len(rows)), 16, fill=(40, 30, 10, 255), outline=(255, 214, 102, 255), width=3)
+                for r_i, r_ in enumerate(rows):
+                    d.text((W // 2, 400 + 20 + 23 + 46 * r_i), r_, font=F(min(30, fit_font(r_, 30, W - 160, 28))), fill=(255, 240, 205, 255), anchor='mm')
+            draw_fade(img, k, fn, (0, 380, W, 400 + 60 + 46 * len(rows)))
     img = map_labels(sc, t, img)
-    if sc.S(4) - 0.2 <= t < sc.S(7) + 0.3:
-        img = result_panel(sc, t, img)
-    if sc.S(8) - 0.2 <= t:
+    if sc.S(4) - 0.4 <= t < sc.S(7) + 0.6:
+        img = result_fg(sc, t, img)
+    if sc.S(8) - 0.4 <= t:
+        img = next_bg(sc, t, img)                                  # 次回予告は、タイトル枠・地図の上を不透明に覆う
         img = next_card(sc, t, img)
     i = line_at(sc, t)
     if i is not None:
@@ -443,32 +461,37 @@ def overlays(sc, t, img, cam):
     return img.convert('RGB')
 
 def map_labels(sc, t, img):
-    """地図の上の文字ラベル（台本・lines.json のとおりの文言。位置は固定で、字幕・結果カードと重ならない）"""
+    """地図の上の文字ラベル（台本・lines.json のとおりの文言。位置は固定で、字幕・結果カードと重ならない）。箱は不透明で、出入りは別レイヤーで薄める"""
     S, E = sc.S, sc.E
-    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
     # 第2の場面（2画面目）：爆撃機の色の凡例（国名ラベル）
-    k2 = sm((t - cut_t(sc, 2)) / 0.4) * (1 - sm((t - (E(2) + 0.2)) / 0.3))
+    k2 = sm((t - cut_t(sc, 2)) / 0.4) * (1 - sm((t - (E(2) - 0.15)) / 0.25))      # 第3の場面の帯が出る前に消える
     if k2 > 0.01:
         for (txt, col, yy) in [('英空軍 約800機（夜に二度）', C_RAF, 1186), ('米軍 14日昼・15日午前', C_USA, 1254)]:
-            f = F(32); tw = d.textlength(txt, font=f)
-            d.rounded_rectangle((50, yy - 30, 50 + tw + 92, yy + 30), 14, fill=(10, 20, 36, int(235 * k2)), outline=col + (int(255 * k2),), width=3)
-            d.rectangle((66, yy - 12, 94, yy + 12), fill=col + (int(255 * k2),), outline=(235, 235, 235, int(255 * k2)), width=2)
-            d.text((110, yy), txt, font=f, fill=(255, 255, 255, int(255 * k2)), anchor='lm')
+            f = F(32); tw = ImageDraw.Draw(img).textlength(txt, font=f)
+            def fn(d, txt=txt, col=col, yy=yy, tw=tw, f=f):
+                d.rounded_rectangle((50, yy - 30, 50 + tw + 92, yy + 30), 14, fill=(10, 20, 36, 255), outline=col + (255,), width=3)
+                d.rectangle((66, yy - 12, 94, yy + 12), fill=col + (255,), outline=(235, 235, 235, 255), width=2)
+                d.text((110, yy), txt, font=f, fill=(255, 255, 255, 255), anchor='lm')
+            draw_fade(img, k2, fn, (40, yy - 36, 60 + tw + 100, yy + 36))
     # 第3の場面：背景と目的
-    for (a, b, txt) in [(S(3) - 0.05, cut_t(sc, 3), 'ドイツが始めた戦争の末期'), (cut_t(sc, 3), S(4) - 0.05, 'ソ連軍の進撃を助ける狙いもあったとされる')]:
+    for (a, b, txt) in [(S(3) + 0.05, cut_t(sc, 3), 'ドイツが始めた戦争の末期'), (cut_t(sc, 3), S(4) - 0.05, 'ソ連軍の進撃を助ける狙いもあったとされる')]:
         k = sm((t - a) / 0.3) * (1 - sm((t - (b - 0.1)) / 0.2))
         if k > 0.01:
-            f = F(fit_font(txt, 34, W - 140, 28)); tw = d.textlength(txt, font=f)
+            f = F(fit_font(txt, 34, W - 140, 28)); tw = ImageDraw.Draw(img).textlength(txt, font=f)
             x0 = (W - tw) / 2 - 22
-            d.rounded_rectangle((x0, 1146, x0 + tw + 44, 1210), 14, fill=(10, 20, 36, int(235 * k)), outline=(200, 210, 225, int(255 * k)), width=3)
-            d.text((W // 2, 1178), txt, font=f, fill=(255, 255, 255, int(255 * k)), anchor='mm')
+            def fn(d, txt=txt, f=f, tw=tw, x0=x0):
+                d.rounded_rectangle((x0, 1146, x0 + tw + 44, 1210), 14, fill=(10, 20, 36, 255), outline=(200, 210, 225, 255), width=3)
+                d.text((W // 2, 1178), txt, font=f, fill=(255, 255, 255, 255), anchor='mm')
+            draw_fade(img, k, fn, (x0 - 6, 1140, x0 + tw + 50, 1216))
     # 第7の場面：評価は今も分かれます
     k7 = sm((t - cut_t(sc, 7)) / 0.5) * (1 - sm((t - (E(7) + 0.2)) / 0.3))
     if k7 > 0.01:
-        txt = '評価は今も分かれます'; f = F(50); tw = d.textlength(txt, font=f); x0 = (W - tw) / 2 - 30
-        d.rounded_rectangle((x0, 1130, x0 + tw + 60, 1214), 18, fill=(10, 20, 36, int(235 * k7)), outline=(255, 214, 102, int(255 * k7)), width=3)
-        d.text((W // 2, 1172), txt, font=f, fill=(255, 255, 255, int(255 * k7)), anchor='mm')
-    return Image.alpha_composite(img, ov)
+        txt = '評価は今も分かれます'; f = F(50); tw = ImageDraw.Draw(img).textlength(txt, font=f); x0 = (W - tw) / 2 - 30
+        def fn(d):
+            d.rounded_rectangle((x0, 1130, x0 + tw + 60, 1214), 18, fill=(10, 20, 36, 255), outline=(255, 214, 102, 255), width=3)
+            d.text((W // 2, 1172), txt, font=f, fill=(255, 255, 255, 255), anchor='mm')
+        draw_fade(img, k7, fn, (x0 - 6, 1124, x0 + tw + 66, 1220))
+    return img
 
 def draw_sub(img, line, rows):
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
@@ -495,62 +518,81 @@ def draw_sub(img, line, rows):
 # ---------- 結果パネル（result_mode="text"：棒グラフにしない文字カード） ----------
 CARD_FILL, CARD_LINE = (16, 28, 48), (226, 218, 190)       # 中立の色（陣営の色は使わない）
 
-def result_panel(sc, t, img):
+def result_k(sc, t):
+    """結果パネルの時間割。背景が先に不透明になり、その後でカードが出る。消えるときはカード（文字）が先、背景が後。"""
     S, E = sc.S, sc.E
-    a = sm((t - (S(4) - 0.2)) / 0.8)
-    k = a * (1 - sm((t - (E(6) + 0.0)) / 0.5))                  # 文字：第7の場面の前に消す
-    kb = a * (1 - sm((t - (E(6) + 0.0)) / 0.55))                 # 背景
-    if kb <= 0.01: return img
-    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(247 * kb)))
+    kb = sm((t - (S(4) - 0.4)) / 0.45) * (1 - sm((t - (E(6) + 0.3)) / 0.4))     # 背景：22.2→22.65秒で不透明、45.5→45.9秒で消える
+    k = sm((t - (S(4) + 0.1)) / 0.3) * (1 - sm((t - (E(6) - 0.1)) / 0.4))      # 文字・カード（背景が不透明になってから出る）
+    return kb, k
+
+def result_bg(sc, t, img):
+    kb, _ = result_k(sc, t)
+    if kb <= 0.004: return img
+    img.alpha_composite(Image.new('RGBA', (W, H), (4, 8, 18, min(255, int(255 * kb + 0.5)))))
+    return img
+
+def result_fg(sc, t, img):
+    S, E = sc.S, sc.E
+    kb, k = result_k(sc, t)
+    if k <= 0.01: return img
     items = sc.result_items            # (ラベル, None, 表示する数字, 'NEU')
     ttl = sc.result_title
-    d.text((W // 2, 470), ttl, font=F(fit_font(ttl, 46, W - 120, 30)), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+    def ftitle(d): d.text((W // 2, 470), ttl, font=F(fit_font(ttl, 46, W - 120, 30)), fill=(255, 255, 255, 255), anchor='mm')
+    draw_fade(img, k, ftitle, (0, 430, W, 510))
     n = len(items); cw, chh, gap = 468, 340, 24
     x_start = (W - (cw * n + gap * (n - 1))) // 2
+    vsz = min(fit_font(it[2], 84, cw - 40, 40) for it in items)           # 数字の大きさはカードの間でそろえる
     for i, it in enumerate(items):
-        g = sm((t - S(4) - 0.15 - 0.3 * i) / 0.6) * k
+        g = sm((t - S(4) - 0.3 - 0.3 * i) / 0.5) * k
         if g <= 0.01: continue
         x0 = x_start + i * (cw + gap); y0 = 530 + int((1 - g) * 20); x1 = x0 + cw; y1 = y0 + chh
-        d.rounded_rectangle((x0, y0, x1, y1), 24, fill=CARD_FILL + (int(250 * g),), outline=CARD_LINE + (int(255 * g),), width=4)
-        rows = it[0].split('\n'); val = it[2]
-        cx = (x0 + x1) // 2
-        yy = y0 + 70
-        for r_i, r_ in enumerate(rows):          # ラベル：1行目は大きく、2行目以降は小さく（枠内に収める）
-            fs0 = 44 if r_i == 0 else 30
-            d.text((cx, yy), r_, font=F(fit_font(r_, fs0, cw - 44, 22)), fill=(255, 255, 255, int(255 * g)) if r_i == 0 else (205, 216, 232, int(255 * g)), anchor='mm')
-            yy += 56 if r_i == 0 else 42
-        d.text((cx, y0 + chh - 80), val, font=F(fit_font(val, 84, cw - 40, 40)), fill=(255, 226, 140, int(255 * g)), anchor='mm')
+        def fcard(d, it=it, x0=x0, y0=y0, x1=x1, y1=y1):
+            d.rounded_rectangle((x0, y0, x1, y1), 24, fill=CARD_FILL + (255,), outline=CARD_LINE + (255,), width=4)
+            rows = it[0].split('\n'); val = it[2]
+            cx = (x0 + x1) // 2
+            yy = y0 + 70
+            for r_i, r_ in enumerate(rows):          # ラベル：1行目は大きく、2行目以降は小さく（枠内に収める）
+                fs0 = 44 if r_i == 0 else 30
+                d.text((cx, yy), r_, font=F(fit_font(r_, fs0, cw - 44, 22)), fill=(255, 255, 255, 255) if r_i == 0 else (205, 216, 232, 255), anchor='mm')
+                yy += 56 if r_i == 0 else 42
+            d.text((cx, y0 + chh - 80), val, font=F(vsz), fill=(255, 226, 140, 255), anchor='mm')
+        draw_fade(img, g, fcard, (x0 - 6, y0 - 6, x1 + 6, y1 + 6))
     note = getattr(sc, 'result_note', '')
     if note:
-        d.text((W // 2, 940), note, font=F(fit_font(note, 34, W - 120, 24)), fill=(215, 226, 240, int(255 * k)), anchor='mm')
+        def fnote(d): d.text((W // 2, 940), note, font=F(fit_font(note, 34, W - 120, 24)), fill=(215, 226, 240, 255), anchor='mm')
+        draw_fade(img, k * sm((t - S(4) - 0.9) / 0.4), fnote, (0, 900, W, 980))
     # 第5の場面：10万人超という数字の出どころ（棒・大きな数字にしない。淡い文字だけ）
-    k5 = sm((t - (S(5) - 0.05)) / 0.5) * (1 - sm((t - (E(5) + 0.15)) / 0.4)) * k
+    k5 = sm((t - (S(5) - 0.05)) / 0.5) * (1 - sm((t - (E(5) - 0.25)) / 0.3)) * k      # 第6の場面の内訳が出る前（S(6)）に消える
     if k5 > 0.01:
-        d.rounded_rectangle((70, 1000, W - 70, 1250), 18, fill=(30, 42, 62, int(215 * k5)), outline=(130, 148, 172, int(170 * k5)), width=2)
+        def fbox(d): d.rounded_rectangle((70, 1000, W - 70, 1250), 18, fill=(30, 42, 62, 255), outline=(98, 112, 132, 255), width=2)
+        draw_fade(img, k5, fbox, (60, 990, W - 60, 1260))
         rows5 = [('「10万人以上」という数字は', S(5), (186, 198, 216)), ('当時のドイツの宣伝などで広まった', S(5), (186, 198, 216)), ('報告書は裏づけを見いだせなかった', cut_t(sc, 5), (236, 240, 248))]
         for r_i, (r_, ta, col) in enumerate(rows5):
             kr = sm((t - ta - (0.1 if r_i == 1 else 0.0)) / 0.4)
-            if kr > 0.01:
-                d.text((W // 2, 1050 + 66 * r_i + (14 if r_i == 2 else 0)), r_, font=F(fit_font(r_, 40, W - 190, 30)), fill=col + (int(255 * k5 * kr),), anchor='mm')
+            yy_ = 1050 + 66 * r_i + (14 if r_i == 2 else 0)
+            def frow(d, r_=r_, col=col, yy_=yy_): d.text((W // 2, yy_), r_, font=F(fit_font(r_, 40, W - 190, 30)), fill=col + (255,), anchor='mm')
+            draw_fade(img, k5 * kr, frow, (70, yy_ - 34, W - 70, yy_ + 34))
     # 第6の場面：死者に含まれる人びと（文字だけを順に点灯。人数は付けない）
-    k6 = sm((t - (S(6) - 0.1)) / 0.4) * k
+    k6 = sm((t - (S(6) + 0.0)) / 0.4) * k
     if k6 > 0.01:
         hd_ = '死者に含まれる人びと（内訳の人数は確認できていません）'
-        d.text((W // 2, 1000), hd_, font=F(fit_font(hd_, 28, W - 100, 22)), fill=(200, 212, 230, int(255 * k6)), anchor='mm')
+        def fhd(d): d.text((W // 2, 1000), hd_, font=F(fit_font(hd_, 28, W - 100, 22)), fill=(200, 212, 230, 255), anchor='mm')
+        draw_fade(img, k6, fhd, (0, 970, W, 1030))
         E6 = E(6); S6 = S(6); c6 = cut_t(sc, 6)
         # 点灯の時刻：セリフ中の読み上げ位置（audio/06.wav の無音から）に合わせた
         chips = [('市民・軍人', 290, 1085, S6 + 0.9), ('ドイツが働かせた強制労働者', 780, 1085, c6 + 0.15), ('囚人', 290, 1175, S6 + 5.5), ('捕虜', 780, 1175, S6 + 6.3)]
         for txt, cx, cy, tl in chips:
             lit = sm((t - tl) / 0.35)
-            f = F(fit_font(txt, 36, 470, 28)); tw = d.textlength(txt, font=f)
+            f = F(fit_font(txt, 36, 470, 28)); tw = ImageDraw.Draw(img).textlength(txt, font=f)
             bw = max(150, tw + 56)
-            fill = mix((18, 28, 46), (36, 52, 80), lit) + (int(235 * k6),)
-            outl = mix((70, 84, 106), CARD_LINE, lit) + (int(255 * k6),)
-            tcol = mix((110, 124, 146), (255, 255, 255), lit) + (int(255 * k6),)
-            d.rounded_rectangle((cx - bw / 2, cy - 36, cx + bw / 2, cy + 36), 16, fill=fill, outline=outl, width=3 if lit < 0.5 else 4)
-            d.text((cx, cy), txt, font=f, fill=tcol, anchor='mm')
-    return Image.alpha_composite(img, ov)
+            fill = mix((18, 28, 46), (36, 52, 80), lit) + (255,)
+            outl = mix((70, 84, 106), CARD_LINE, lit) + (255,)
+            tcol = mix((110, 124, 146), (255, 255, 255), lit) + (255,)
+            def fchip(d, cx=cx, cy=cy, bw=bw, fill=fill, outl=outl, tcol=tcol, txt=txt, f=f, lit=lit):
+                d.rounded_rectangle((cx - bw / 2, cy - 36, cx + bw / 2, cy + 36), 16, fill=fill, outline=outl, width=3 if lit < 0.5 else 4)
+                d.text((cx, cy), txt, font=f, fill=tcol, anchor='mm')
+            draw_fade(img, k6, fchip, (cx - bw / 2 - 6, cy - 42, cx + bw / 2 + 6, cy + 42))
+    return img
 
 def split_title(s, n=14):
     """長い題名は、「と」や「の」の位置で2行にする（単語の途中では折らない）"""
@@ -562,28 +604,34 @@ def split_title(s, n=14):
             if best is None or sc_ < best[0]: best = (sc_, i)
     return [s[:best[1]], s[best[1]:]] if best else [s]
 
+def next_bg(sc, t, img):
+    ab = sm((t - (sc.S('next') - 0.4)) / 0.4)                    # 背景（不透明）が先
+    if ab > 0.004: img.alpha_composite(Image.new('RGBA', (W, H), (4, 8, 18, min(255, int(255 * ab + 0.5)))))
+    return img
+
 def next_card(sc, t, img):
-    a = sm((t - (sc.S('next') - 0.1)) / 0.55)
+    a = sm((t - (sc.S('next') - 0.05)) / 0.5)                    # 文字・枠は背景が不透明になってから
+    if a <= 0.004: return img
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(232 * a)))
-    d.rounded_rectangle((90, 560, W - 90, 1020), 30, fill=(10, 22, 42, int(255 * a)), outline=(255, 214, 102, int(255 * a)), width=5)
-    d.text((W // 2, 640), '次回予告（%s）' % sc.next_when, font=F(44), fill=(255, 226, 140, int(255 * a)), anchor='mm')
-    d.text((W // 2, 740), sc.next_no, font=F(60), fill=(255, 255, 255, int(255 * a)), anchor='mm')
+    d.rounded_rectangle((90, 560, W - 90, 1020), 30, fill=(10, 22, 42, 255), outline=(255, 214, 102, 255), width=5)
+    d.text((W // 2, 640), '次回予告（%s）' % sc.next_when, font=F(44), fill=(255, 226, 140, 255), anchor='mm')
+    d.text((W // 2, 740), sc.next_no, font=F(60), fill=(255, 255, 255, 255), anchor='mm')
     rows = split_title(sc.next_title)
     fs = min(fit_font(r_, 72, W - 260, 44) for r_ in rows)
     y = 880 if len(rows) == 1 else 850
     for r_ in rows:
-        d.text((W // 2, y), r_, font=F(fs), fill=(255, 255, 255, int(255 * a)), anchor='mm'); y += fs + 14
+        d.text((W // 2, y), r_, font=F(fs), fill=(255, 255, 255, 255), anchor='mm'); y += fs + 14
     y = 1096
     for s_, fs_ in [(getattr(sc, 'credit', ''), 34), (getattr(sc, 'credit2', '') if sc.cards else '', 28)]:
-        if s_: d.text((W // 2, y), s_, font=F(fs_), fill=(200, 215, 230, int(255 * a)), anchor='mm'); y += 56
+        if s_: d.text((W // 2, y), s_, font=F(fs_), fill=(200, 215, 230, 255), anchor='mm'); y += 56
     nc = getattr(sc, 'notice_close', '')
     if nc:                                               # 動画の最後の注意書き
         rows = [r for r in nc.split('\n')]
-        d.rounded_rectangle((50, y + 10, W - 50, y + 30 + 52 * len(rows)), 16, fill=(40, 30, 10, int(230 * a)), outline=(255, 214, 102, int(255 * a)), width=3)
+        d.rounded_rectangle((50, y + 10, W - 50, y + 30 + 52 * len(rows)), 16, fill=(40, 30, 10, 255), outline=(255, 214, 102, 255), width=3)
         for k_, r in enumerate(rows):
-            d.text((W // 2, y + 44 + 52 * k_), r, font=F(fit_font(r, 30, W - 130, 28)), fill=(255, 240, 205, int(255 * a)), anchor='mm')
-    return Image.alpha_composite(img, ov)
+            d.text((W // 2, y + 44 + 52 * k_), r, font=F(fit_font(r, 30, W - 130, 28)), fill=(255, 240, 205, 255), anchor='mm')
+    c = ov.copy(); c.putalpha(ov.getchannel('A').point(lambda v: int(v * a)))
+    return Image.alpha_composite(img, c)
 
 # ---------- メイン ----------
 def build_scenario(lines_path, timings_path):
