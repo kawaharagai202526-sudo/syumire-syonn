@@ -13,6 +13,12 @@
 | 2 | 14:19 | sonnet-worker | 台本 s1.script（約3分） |
 | 3 | 14:25 | opus-auditor | ネタ作りR1（約7分、報告書PDFをcurlで照合） |
 | 4 | 14:33 | sonnet-worker | ネタ作りR1修正 |
+| 5 | 14:50 | opus-auditor | ネタ作りR2（約3分） |
+| 6 | 14:55 | haiku-data | lines.json/timeline.json（約5分） |
+| 7 | 14:56 | haiku-data | 参考資料一覧 refs.md（約4分） |
+| 8 | 15:02 | sonnet-worker | 音声（AquesTalk、56.35秒。k2kで「ダブリュー」「約800機」「2万5千人」の読みを直した） |
+| 9 | 15:05 | sonnet-worker | 概要欄の下書き（並行） |
+| 10 | 15:05 | sonnet-worker | 映像制作（並行） |
 
 ## 監査指摘一覧
 ### ネタ作り班 R1（Opus。不合格・必須7／任意8）
