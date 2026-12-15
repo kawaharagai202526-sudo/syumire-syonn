@@ -1,7 +1,7 @@
 {
  "series": "daitoa",
  "n": 2,
- "stage": "done",
+ "stage": "2_running",
  "created": "2026-12-14T09:50:49+09:00",
  "steps": {
   "s1.research": {
