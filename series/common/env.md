@@ -4,7 +4,7 @@
 
 ## 連絡手段
 - ユーザーへの連絡は SendUserFile（ファイル送付）と最終返信の本文（日本語）。SendUserMessage ツールは無いので、「報告する」は最終返信の本文で行う。返答・報告はすべて日本語。
-- git の commit / push は、`wip/*`（作業の保存。`roles.md`）と、投稿手順での `posting/*`（`delivery.md`）を除き、しない。
+- git の commit / push は、`wip/*`（作業の保存。`roles.md`）と、投稿手順での `posting/*`（作成と、投稿後の削除。`delivery.md`）を除き、しない。
 
 ## Web
 - WebSearch は使える。WebFetch は DNS 解決に失敗して開けないことがある。その場合は Bash の curl（例：`curl -sL -m 20 -A 'Mozilla/5.0' URL`。HTML は python3 で本文テキストを取り出して読む）。サブエージェントにも同じ手順（WebFetch → 失敗したら curl → それでも駄目なら WebSearch）を指示する。
