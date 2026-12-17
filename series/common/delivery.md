@@ -13,8 +13,8 @@
 - 写真を使った回は、`assets/CREDITS.md` も送る。
 - 監査の合格を待たずに送った「_仮」のファイル（前半の下書き、後半の仮版）がある場合、完成版を送ったことを最終報告に書く。
 
-## 4-2. 投稿（YouTube のみ。公開設定は非公開）
-- ユーザーの方針：YouTube への自動投稿は `series.md` に書かれた日以降の実行から。公開設定は**非公開（private）**。2026-12-17 にユーザーが最終決定と見直しを行うので、この節の内容はそのとき書き換わることがある。**実行日（Asia/Tokyo）が開始日より前なら、投稿は一切しない（4-1 の提出だけ）。**
+## 4-2. 投稿（YouTube のみ。公開設定：2026-12-24 までの投稿は非公開、2026-12-25 以降の投稿は公開）
+- ユーザーの方針（2026-12-17 に決定）：YouTube への自動投稿は `series.md` に書かれた日以降の実行から。公開設定は、**投稿する日（Asia/Tokyo）が 2026-12-24 以前なら非公開（`private`）、2026-12-25 以降なら公開（`public`）**。限定公開（`unlisted`）にはしない。この方針は、ユーザーの指示があるまで変えない。**実行日（Asia/Tokyo）が開始日より前なら、投稿は一切しない（4-1 の提出だけ）。**
 - 投稿先は YouTube のみ。Instagram・TikTok などには、アカウントが無いので、投稿しない。投稿は1日1本まで（Windsor 側の上限でもある）。
 - 次の条件を**すべて**満たすときだけ投稿する。1つでも欠けたら投稿せず、提出のみとして理由を最終報告に書く。
   1. 実行日が `series.md` の開始日以降。
@@ -23,8 +23,8 @@
   4. 動画を公開URLに置ける（下の手順）。
 - 手順：
   1. 完成した MP4 を、ASCII のファイル名（例：`PFX_{N:02d}.mp4`。100MB以下）にして、公開リポジトリ kawaharagai202526-sudo/syumire-syonn の専用ブランチ `posting/PFX-{N:02d}` に push する（このセッションで GitHub に push できる手段がある場合だけ。無ければ投稿せず報告する）。公開URLは `https://raw.githubusercontent.com/kawaharagai202526-sudo/syumire-syonn/posting/PFX-{N:02d}/PFX_{N:02d}.mp4`（push 後に `curl -I` で 200 を確認する）。作業ツリーに触れずに push するには `state.py` と同じく一時インデックスを使うか、別のクローン（`git clone --depth 1 -b main … /tmp/post && cd /tmp/post && git checkout -b posting/PFX-NN && cp … && git add && git commit && git push -u origin posting/PFX-NN`）で行う。
-  2. `get_connectors` で youtube のアカウントIDを確認し、`execute_action`（connector=youtube、action=upload_video）で、`video_url`＝上のURL、`title`＝「シリーズのタイトル表記 第N回：（テーマ名）」（100字以内）、`description`＝概要欄の本文（3000字以内かつ UTF-8 で4,900バイト以内。音声クレジットを含む）、`made_for_kids`=false、`privacy_status`=`private`（非公開。2026-12-17 の見直しでユーザーが変えるまで非公開のままにする。勝手に限定公開や公開にしない）でアップロードする。
-  3. 返ってきた動画IDとURLを最終報告に書く。
+  2. `get_connectors` で youtube のアカウントIDを確認し、`execute_action`（connector=youtube、action=upload_video）で、`video_url`＝上のURL、`title`＝「シリーズのタイトル表記 第N回：（テーマ名）」（100字以内）、`description`＝概要欄の本文（3000字以内かつ UTF-8 で4,900バイト以内。音声クレジットを含む）、`made_for_kids`=false、`privacy_status`＝上の方針どおり（投稿する日が 2026-12-24 以前なら `private`、2026-12-25 以降なら `public`。方針にない公開範囲には勝手にしない）でアップロードする。
+  3. 返ってきた動画IDとURLを最終報告に書く。続けて `get_data`（connector=youtube、fields＝`video_title`・`privacy_status`）で、実際の公開設定が上の方針どおりか確認して書く（食い違っていても直さず、そのまま報告する。取得が遅れて見えないときは「未確認」と書く）。公開した動画の取り消し・変更は、ユーザーが行う（ジョブは公開済みの動画を消さない・変えない）。
 - **説明欄の長さ**：概要欄は **3000字以内、かつ UTF-8 で4,900バイト以内**にする（`team-description.md`）。YouTube Data API の資料（Videos リソース）は、説明欄の上限を「5000バイト」としている。一方、投稿ツールの説明（スキーマ）には description の上限が「5000」とあるだけで、字なのかバイトなのかは未確認。日本語は UTF-8 で1字約3バイトなので、字数だけでは上限を超える。投稿の前に `python3 -c "s=open('description.txt',encoding='utf-8').read(); print(len(s), len(s.encode('utf-8')))"` で字数とバイト数を測る。4,900バイトを超えるなら、勝手に短縮して投稿せず、「説明欄の長さの制限に当たる可能性があるため投稿しなかった」と最終報告に書いて、ユーザーの判断を仰ぐ（提出のファイルには完全版を送る）。なお 2026-12-15 の大東亜戦争 第2回は 2,036字・4,894バイトで、拒否されずに投稿できた。
 - 失敗したときは再試行せず、原因（1日1本の上限、取得エラー、push できない、など）を最終報告に書く。投稿が失敗しても、4-1 の提出は必ず行う。
 - 完了報告の最後に、実際に投稿したか（動画ID・URL・公開設定）、投稿しなかった場合はその理由を、必ず書く。
