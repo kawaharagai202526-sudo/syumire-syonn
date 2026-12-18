@@ -627,9 +627,9 @@ def closeup_labels(img, cam, sc, t):
             chip(d, (px_, py_), '柳条湖', 28, GOLD, sub='南満州鉄道の線路')
             d.line([(qb[0] - 12, qb[1] + 6), (px_ + 100, py_ - 20)], fill=LN[0], width=7)
             d.line([(qb[0] - 12, qb[1] + 6), (px_ + 100, py_ - 20)], fill=LN[1], width=3)
-        if S('ev') + 3.0 <= t < S('mil') + 2.4:
+        if S('ev') + 3.0 <= t < S('mil') + 1.95:      # 名札が柳条湖の名札と重なる前に消す
             qt = cam.p(*M(MUK[0], MUK[1] + 0.035), 0.0)
-            if qt: chip(d, (max(95, qt[0] - 120), qt[1] - 30), '奉天', 28, NEUT)
+            if qt: chip(d, (max(95, qt[0] - 120), min(qt[1] - 30, 1352)), '奉天', 28, NEUT)      # 字幕枠（上端約1400）に隠れないよう上に寄せる
     return Image.alpha_composite(img.convert('RGBA'), ov)
 
 def wide_labels(img, cam, sc, t):
@@ -643,9 +643,9 @@ def wide_labels(img, cam, sc, t):
         if S('gov') + 0.8 <= t < S('gov') + 3.3:
             tag(cam, ImageDraw.Draw(ov), *ARR_JILIN[1], '第2師団', JP, 30, -95, 28, sub='9月21日')
             tag(cam, ImageDraw.Draw(ov), 124.3, 40.3, '朝鮮軍（日本軍）', JP, 190, 55, 28, sub='混成第39旅団・9月21日')
-        if S('gov') + 3.5 <= t < S('res') + 2.4:
+        if S('res') - 0.1 <= t < S('res') + 2.4:          # 日付札（1931年11月〜）が出る時刻に合わせる
             tag(cam, ImageDraw.Draw(ov), *CITYPOS['qiqihar'], '11月19日', JP, -140, -30, 26)
-        if S('gov') + 4.8 <= t < S('res') + 2.4:
+        if S('res') + 0.9 <= t < S('res') + 2.4:
             tag(cam, ImageDraw.Draw(ov), *CITYPOS['qiqihar'], '主力は撤退、一部が残る', GOLD, -230, 70, 26)
     return Image.alpha_composite(img.convert('RGBA'), ov)
 
@@ -771,19 +771,21 @@ def draw_sub(img, line, s):
 RANGE_HI = {'JP': 25, 'CN': 500}      # 資料による数字の幅の上限（棒のうす色の部分）
 def result_panel(sc, t, img):
     S = sc.S('res') + 3.2                   # 占領（錦州・ハルビン）を2秒以上見せてから結果パネル（約48.5秒〜）
-    a = sm((t - (S - 0.8)) / 0.5)
-    ak = sm((t - (S - 0.05)) / 0.35)          # 背景が暗くなってから棒と文字を出す（透けて見えないように）
+    a = sm((t - (S - 0.4)) / 0.5)           # 暗くなり始めを0.4秒遅らせた
+    ak = sm((t - (S + 0.1)) / 0.35)          # 背景が暗くなってから棒と文字を出す（透けて見えないように）
     kb = a * (1 - sm((t - (sc.S('next') + 0.15)) / 0.3))
     k = ak * (1 - sm((t - (sc.S('next') - 0.35)) / 0.3))
     if kb <= 0.01: return img
-    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, 0, W, H), fill=(4, 8, 18, int(250 * kb)))
-    if k <= 0.01: return Image.alpha_composite(img, ov)
+    # 暗い地は完全に不透明（255）。棒と文字は別層に不透明で描き、層全体に透明度kを掛けて重ねる（地図が透けない）
+    gr = Image.new('RGBA', (W, H), (4, 8, 18, int(255 * kb)))
+    img = Image.alpha_composite(img, gr)
+    if k <= 0.01: return img
+    ov = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     items = sc.result_items
     cam = Cam(0, 0.7, 8.6, 36); cam.cy = H * 0.52
     d2 = ImageDraw.Draw(ov)
-    d2.text((W // 2, 520), sc.result_title, font=F(fit_font(sc.result_title, 42, W - 100, 28)), fill=(255, 255, 255, int(255 * k)), anchor='mm')
-    d2.text((W // 2, 575), '濃い色＝図の幅の下限　うすい色＝図の幅の上限（ほかの数字は概要欄）', font=F(fit_font('濃い色＝図の幅の下限　うすい色＝図の幅の上限（ほかの数字は概要欄）', 28, W - 60, 22)), fill=(200, 214, 230, int(255 * k)), anchor='mm')
+    d2.text((W // 2, 520), sc.result_title, font=F(fit_font(sc.result_title, 42, W - 100, 28)), fill=(255, 255, 255, 255), anchor='mm')
+    d2.text((W // 2, 575), '明るい色＝少ない方の数字　暗い色＝多い方の数字', font=F(fit_font('明るい色＝少ない方の数字　暗い色＝多い方の数字', 28, W - 60, 22)), fill=(200, 214, 230, 255), anchor='mm')
     n = len(items)
     hi = [max(it[1], RANGE_HI.get(it[3], it[1])) for it in items]; vmax = max(hi)
     COL = {'JP': JP, 'CN': CN}
@@ -804,7 +806,7 @@ def result_panel(sc, t, img):
             for _, pts, sh in its:
                 c = tuple(min(255, int(col[j] * (0.45 + 0.75 * sh))) for j in range(3))
                 if light: c = mix(c, (4, 8, 18), 0.62)
-                d2.polygon(pts, fill=c + (int(255 * k),), outline=(20, 8, 8, int(255 * k)) if not light else mix(c, (255, 255, 255), 0.25) + (int(255 * k),))
+                d2.polygon(pts, fill=c + (255,), outline=(20, 8, 8, 255) if not light else mix(c, (255, 255, 255), 0.25) + (255,))
         hgt_hi = hi[i] / vmax * 2.6 * grow; hgt = val / vmax * 2.6 * grow
         if hi[i] > val: bar(hgt_hi, True)
         bar(hgt, False)
@@ -812,14 +814,16 @@ def result_panel(sc, t, img):
         if q:
             rows_ = disp.split('\n')
             for r_i, r_ in enumerate(rows_):
-                d2.text((q[0], q[1] - 58 - 46 * (len(rows_) - 1 - r_i)), r_, font=F(38), fill=(255, 226, 140, int(255 * k)), anchor='mm')
+                d2.text((q[0], q[1] - 58 - 46 * (len(rows_) - 1 - r_i)), r_, font=F(38), fill=(255, 226, 140, 255), anchor='mm')
         q0 = cam.p(x, -0.9, 0)
         if q0:
             for r_i, r_ in enumerate(nm.split('\n')):
-                d2.text((q0[0], q0[1] + 40 + 38 * r_i), r_, font=F(34), fill=(255, 255, 255, int(255 * k)), anchor='mm')
+                d2.text((q0[0], q0[1] + 40 + 38 * r_i), r_, font=F(34), fill=(255, 255, 255, 255), anchor='mm')
     yy = 1290
     for r in [r for r in sc.result_note.split('\n') if r]:
-        d2.text((W // 2, yy), r, font=F(fit_font(r, 32, W - 100, 22)), fill=(210, 222, 236, int(255 * k)), anchor='mm'); yy += 46
+        d2.text((W // 2, yy), r, font=F(fit_font(r, 32, W - 100, 22)), fill=(210, 222, 236, 255), anchor='mm'); yy += 46
+    al = ov.getchannel('A').point([int(i * k + 0.5) for i in range(256)])
+    ov.putalpha(al)
     return Image.alpha_composite(img, ov)
 
 def next_card(sc, t, img):
