@@ -9,6 +9,7 @@
 
 1. Wikipedia（日本語版）「満洲事変」https://ja.wikipedia.org/wiki/%E6%BA%80%E6%B4%B2%E4%BA%8B%E5%A4%89（閲覧日 2026-12-18）
 2. Wikipedia（英語版）「Mukden incident」https://en.wikipedia.org/wiki/Mukden_incident（閲覧日 2026-12-18）
+3. Wikipedia（日本語版）「錦州爆撃」https://ja.wikipedia.org/wiki/%E9%8C%A6%E5%B7%9E%E7%88%86%E6%92%83 （閲覧日 2026-12-18。【備考】被害の根拠）
 
 注：参考資料は2件とも Wikipedia（二次的な情報）だけです。概要欄に「一次資料・書籍の原典は未確認」と明記する（`team-description.md` の規則）。本文の書籍・報告書の出典は、ここでは載せていない（3節）。
 
