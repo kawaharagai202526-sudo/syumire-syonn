@@ -68,16 +68,24 @@ RAIL_JZ = [(123.43,41.80),(122.85,41.95),(122.25,41.55),(121.65,41.2),(121.13,41
 RAIL_HB = [(125.32,43.88),(125.6,44.4),(126.0,45.0),(126.3,45.4),(126.65,45.75)]
 # 柳条湖付近（拡大図。略図）
 PBLAST = (123.493, 41.875)                                       # 柳条湖（爆破地点・満鉄線上）
-CAMP = [(123.452,41.881),(123.483,41.881),(123.483,41.898),(123.452,41.898)]   # 北大営（東端は爆破地点から約800m）
+def enu(e_km, n_km):
+    """爆破地点（柳条湖）を原点にした、東・北への距離（km）→ 経度・緯度（北緯41.9度付近の略算）"""
+    return (PBLAST[0] + e_km / 82.85, PBLAST[1] + n_km / 111.2)
+RAIL_U = (0.531, 0.848)                                          # 爆破地点付近の満鉄線の向き（東・北）
+RAIL_N = (0.848, -0.531)                                         # 線路から見て東側（線路に直角）
+def rail_xy(a, b): return (a * RAIL_N[0] + b * RAIL_U[0], a * RAIL_N[1] + b * RAIL_U[1])   # a＝線路から東へ(km)、b＝線路に沿って北東へ(km)
+# 北大営：線路の東側。西端（線路に平行な辺）は爆破地点から直角に約800m。東〜北東に広がる（略図）
+CAMP = [enu(*rail_xy(0.8, 0.0)), enu(*rail_xy(0.8, 2.6)), enu(*rail_xy(2.4, 2.6)), enu(*rail_xy(2.4, 0.0))]
+CAMP_FOOT = enu(*rail_xy(0.8, 0.0))                              # 爆破地点から北大営の西端へ下ろした足
 MUK = (123.43, 41.80)                                            # 奉天（市街の中心）
 
 # 部隊の動き
 KWA = (121.55, 39.2)                                            # 関東軍（旅順側に配置）
 NEA = (123.20, 42.35)                                            # 東北軍（略図）
-SOV_ARROW = [(127.3,46.2),(127.8,47.9),(128.1,49.4),(128.4,50.9)]
+SOV_ARROW = [(128.7,47.3),(128.8,48.6),(128.9,49.8),(129.0,50.9)]
 ARR_JILIN = [(125.32,43.88),(125.95,43.9),(126.55,43.85)]
-ARR_KOREA = [(124.75,39.55),(124.4,40.1),(123.95,40.8),(123.6,41.5)]
-ARR_QQ = [(125.32,43.88),(124.0,44.6),(123.1,45.6),(123.6,46.6),(123.95,47.3)]
+ARR_KOREA = [CITYPOS['sinuiju'],(123.95,40.8),(123.6,41.5)]      # 新義州（鴨緑江の朝鮮側）から
+ARR_QQ = [(125.32,43.88),(124.0,44.6),(123.1,45.6),(123.55,46.4),(123.8,46.8)]   # 矢印はチチハルの点（123.95,47.35）の手前で止める
 
 def trim_pts(pts, f):
     """折れ線の先頭から、全長の f（0〜1）の位置までを返す"""
@@ -233,7 +241,7 @@ def draw_arrow(dr, cam, pts_ll, color, width=8, f=1.0, dashed=False, head=True):
         dr.polygon([(b[0]+r*math.cos(ang), b[1]+r*math.sin(ang)), (b[0]+r*0.65*math.cos(ang+2.5), b[1]+r*0.65*math.sin(ang+2.5)), (b[0]+r*0.65*math.cos(ang-2.5), b[1]+r*0.65*math.sin(ang-2.5))], fill=color, outline=(18, 22, 30))
 
 # ---- 日本語の折り返し（単語の途中で折らない） ----
-PROTECT = ['大東亜戦争','満州事変','柳条湖事件','南満州鉄道','関東軍','北大営','中国軍','日本軍','日本政府','主要都市','第一次上海事変','来週金曜','満州','奉天','占領','爆破','参謀','武力','計画','発表','証言','方針','戦後','爆破されました','占領されました','広がりました','決めました','しわざ','分かっています','おさえる','備え','鉄道','線路','来週','金曜','上海事変','次回','一部']
+PROTECT = ['大東亜戦争','満州事変','柳条湖事件','南満州鉄道','関東軍','北大営','中国軍','日本軍','日本政府','主要都市','第一次上海事変','来週金曜','満州','奉天','占領','爆破','参謀','武力','計画','発表','証言','方針','戦後','爆破されました','占領されました','広がりました','決めました','しわざ','翌日','分かっています','おさえる','備え','鉄道','線路','来週','金曜','上海事変','次回','一部']
 def wrap(s, n=16):
     if len(s) <= n: return [s]
     forb = set()
@@ -307,7 +315,7 @@ def occ(sc, key, t):
     """都市が日本側の色になっている度合い（0〜1）"""
     S, E = sc.S, sc.E
     ev = {'mukden': S('mil') + 2.0, 'changchun': S('mil') + 4.4, 'yingkou': S('mil') + 5.1, 'jilin': S('gov') + 1.6, 'qiqihar': S('gov') + 4.5,
-          'jinzhou': S('res') - 0.2, 'harbin': S('res') + 0.5}
+          'jinzhou': S('res') - 0.2, 'harbin': S('res') + 0.25}
     if key in ('lushun', 'dalian'): return 1.0
     if key not in ev: return 0.0
     return sm((t - ev[key]) / (0.8 if key in ('mukden','changchun','yingkou','jilin','qiqihar') else 0.6))
@@ -323,7 +331,7 @@ def rail_prog(sc, name, t):
     if name == 'smr': return ramp(t, S('bg') + 0.5, E('bg') - 0.6)
     if name == 'jl': return ramp(t, S('gov') + 0.4, S('gov') + 1.6)
     if name == 'jz': return ramp(t, S('res') - 0.7, S('res') - 0.1)
-    if name == 'hb': return ramp(t, S('res') - 0.1, S('res') + 0.6)
+    if name == 'hb': return ramp(t, S('res') - 0.2, S('res') + 0.4)
     return 0.0
 
 BG = None
@@ -515,7 +523,7 @@ def render(sc, t):
     # 戦闘の動き（拡大図）
     if near_ and S('mil') - 0.1 <= t < S('mil') + 2.6:
         pa = ramp(t, S('mil') + 0.1, S('mil') + 1.5)
-        a_ = [(PBLAST[0] - 0.001, PBLAST[1] + 0.001), (PBLAST[0] - 0.012, PBLAST[1] + 0.006), (PBLAST[0] - 0.020, PBLAST[1] + 0.0105)]
+        a_ = [enu(*rail_xy(0.12, 0.0)), enu(*rail_xy(0.5, 0.55)), enu(*rail_xy(0.95, 1.1))]
         draw_arrow(dr, cam, a_, JP, 12, pa, False, head=True)
         draw_troop(dr, cam, *M(*PBLAST), JP, 3, 0.8)
     # 日本軍の進出（広域）
@@ -539,14 +547,14 @@ def render(sc, t):
             if key == 'jilin' and not (t > S('gov') - 0.5): continue
             if key in ('harbin', 'qiqihar') and mid: continue
             if key == 'harbin' and S('gov') + 0.4 <= t < S('gov') + 3.4: continue
-            if key == 'qiqihar' and t >= S('gov') - 0.5: dy = 30
+            if key == 'qiqihar' and t >= S('gov') - 0.5: dx, dy = 75, -4        # 矢印・名札と重ならない右側へ
             label_city(dr, cam, key, nm, dx, dy, 26 if wide else 30)
         label_city(dr, cam, 'lushun', '旅順・大連', 100, 26, 25)
         if wide:
-            for nm, lon, lat, col in [('黄海', 123.6, 36.2, (150, 200, 235)), ('日本海', 131.8, 39.5, (150, 200, 235))]:
+            for nm, lon, lat, col in [('黄海', 124.4, 39.2, (150, 200, 235)), ('日本海', 131.8, 39.5, (150, 200, 235))]:
                 q = cam.p(*M(lon, lat), cam.u)
                 if q and 200 < q[1] < 1480: text(dr, q[:2], nm, 28, col, sw=3)
-            for nm, lon, lat in [('鴨緑江', 126.5, 40.55), ('黒竜江', 129.9, 49.45)]:
+            for nm, lon, lat in [('鴨緑江', 126.5, 40.55), ('黒竜江', 131.2, 47.5)]:
                 if nm == '黒竜江' and t > S('ev') + 1: continue
                 q = cam.p(*M(lon, lat), cam.u)
                 if q and 200 < q[1] < 1480: text(dr, q[:2], nm, 24, (150, 200, 235), sw=3)
@@ -560,7 +568,7 @@ def render(sc, t):
         k_ = tag(cam, dr, *KWA, '関東軍（本庄繁司令官）', JP, -190, 58, 28, sub='満州にいた日本軍')
         tag(cam, dr, *NEA, '張学良の東北軍', CN, -250, -90, 28)
     if wide and S('plan') + 0.8 <= t < E('plan') + 0.2:
-        tag(cam, dr, *SOV_ARROW[2], 'ソ連に備える', GOLD, 150, 20, 28)
+        tag(cam, dr, *SOV_ARROW[2], 'ソ連に備える', GOLD, 160, -20, 28)
     if near_ and S('ev') + 5.0 <= t < S('mil') + 1.9:
         camp = MP(CAMP); cx = sum(p[0] for p in camp) / 4; cy = sum(p[1] for p in camp) / 4
         q = cam.p(cx, cy, 0.0)
@@ -568,7 +576,7 @@ def render(sc, t):
     img = closeup_labels(img, cam, sc, t)
     img = wide_labels(img, cam, sc, t)
     # 凡例（結果パネルが出るときにフェードアウト。拡大図では隠す）
-    lk = (1.0 - sm((t - (S('res') + 0.5)) / 0.5)) * sm((cam.d - 8.0) / 2.5)
+    lk = (1.0 - sm((t - (S('res') + 2.3)) / 0.5)) * sm((cam.d - 8.0) / 2.5)
     if lk > 0.01:
         lg = Image.new('RGBA', (W, H), (0, 0, 0, 0)); legend(ImageDraw.Draw(lg))
         if lk < 0.999: lg.putalpha(lg.getchannel('A').point(lambda v: int(v * lk)))
@@ -579,38 +587,49 @@ def render(sc, t):
 def ov_layer(): 
     ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); return ov, ImageDraw.Draw(ov)
 
+def clampx(x, half, margin=24):
+    """名札の中心 x を、画面の端（左右 margin px）から出ない位置に収める"""
+    return max(margin + half, min(W - margin - half, x))
+
 def closeup_labels(img, cam, sc, t):
     if cam.d > 0.45: return img
     S, E = sc.S, sc.E
     ov, d = ov_layer()
     qb = cam.p(*M(*PBLAST), 0.0)
     camp = MP(CAMP); cx = sum(p[0] for p in camp) / 4; cy = sum(p[1] for p in camp) / 4
-    qc = cam.p(cx, cy, 0.0); qe = cam.p(*M(CAMP[1][0], PBLAST[1] + 0.0), 0.0)
+    qc = cam.p(cx, cy, 0.0); qf = cam.p(*M(*CAMP_FOOT), 0.0)
     qm = cam.p(*M(*MUK), 0.0)
-    a_in = sm((cam.d < 1.0) and 1.0 or 0.0)
-    if qb and qc and qm:
-        # 北大営の名札
+    if qb and qc and qf and qm:
         in_mil = S('mil') - 0.1 <= t < S('mil') + 2.4
         in_ev = S('ev') + 3.0 <= t < S('mil') - 0.1
+        LN = ((18, 22, 30), (246, 238, 208))
         if in_ev or in_mil:
+            # 北大営の名札（北大営は線路の東側＝爆破地点の右側）
             sub = '約7,000人' if in_mil else None
-            chip(d, (qc[0] - 190, qc[1] - 70), '北大営（中国軍）', 30, CN, sub=sub)
-            d.line([(qc[0] - 60, qc[1] - 50), (qc[0] - 10, qc[1] - 10)], fill=(18, 22, 30), width=7); d.line([(qc[0] - 60, qc[1] - 50), (qc[0] - 10, qc[1] - 10)], fill=(246, 238, 208), width=3)
+            cxp, cyp = clampx(qc[0] + 120, 150), qc[1] - 150
+            chip(d, (cxp, cyp), '北大営（中国軍）', 30, CN, sub=sub)
+            d.line([(cxp - 60, cyp + 30 + (16 if sub else 0)), (qc[0] + 8, qc[1] - 14)], fill=LN[0], width=7)
+            d.line([(cxp - 60, cyp + 30 + (16 if sub else 0)), (qc[0] + 8, qc[1] - 14)], fill=LN[1], width=3)
         if S('ev') + 3.0 <= t < S('mil') + 2.4:
-            # 約800m（爆破地点から北大営の東端まで）
-            qa = cam.p(*M(CAMP[1][0], PBLAST[1]), 0.0)
-            if qa:
-                y_ = qb[1] + 40
-                d.line([(qa[0], y_), (qb[0], y_)], fill=(250, 245, 225), width=4)
-                for xx in (qa[0], qb[0]): d.line([(xx, y_ - 12), (xx, y_ + 12)], fill=(250, 245, 225), width=4)
-                d.text(((qa[0] + qb[0]) / 2, y_ + 32), '約800m', font=F(28), fill=(250, 245, 225), anchor='mm', stroke_width=3, stroke_fill=(8, 14, 26))
+            # 約800m（爆破地点から北大営の西端まで。線路から東へ直角に測る）
+            ax, ay = qb[0], qb[1]; bx, by = qf[0], qf[1]
+            L = math.hypot(bx - ax, by - ay) or 1.0
+            ux, uy = (bx - ax) / L, (by - ay) / L; nx_, ny_ = -uy, ux
+            off = 26
+            p0 = (ax + nx_ * off, ay + ny_ * off); p1 = (bx + nx_ * off, by + ny_ * off)
+            d.line([p0, p1], fill=(250, 245, 225), width=4)
+            for pp in (p0, p1):
+                d.line([(pp[0] - nx_ * 12, pp[1] - ny_ * 12), (pp[0] + nx_ * 12, pp[1] + ny_ * 12)], fill=(250, 245, 225), width=4)
+            d.text(((p0[0] + p1[0]) / 2 + nx_ * 34, (p0[1] + p1[1]) / 2 + ny_ * 34), '約800m', font=F(28), fill=(250, 245, 225), anchor='mm', stroke_width=3, stroke_fill=(8, 14, 26))
         if S('ev') + 3.0 <= t < S('mil') + 2.4:
-            chip(d, (qb[0] + 180, qb[1] - 20), '柳条湖', 28, GOLD, sub='南満州鉄道の線路')
-            d.line([(qb[0] + 12, qb[1] - 6), (qb[0] + 105, qb[1] - 18)], fill=(246, 238, 208), width=3)
+            # 柳条湖の名札（線路の西側＝左下。画面の端で切れないよう寄せる）
+            px_, py_ = clampx(qb[0] - 210, 112), qb[1] + 70
+            chip(d, (px_, py_), '柳条湖', 28, GOLD, sub='南満州鉄道の線路')
+            d.line([(qb[0] - 12, qb[1] + 6), (px_ + 100, py_ - 20)], fill=LN[0], width=7)
+            d.line([(qb[0] - 12, qb[1] + 6), (px_ + 100, py_ - 20)], fill=LN[1], width=3)
         if S('ev') + 3.0 <= t < S('mil') + 2.4:
             qt = cam.p(*M(MUK[0], MUK[1] + 0.035), 0.0)
             if qt: chip(d, (max(95, qt[0] - 120), qt[1] - 30), '奉天', 28, NEUT)
-    ov = ov
     return Image.alpha_composite(img.convert('RGBA'), ov)
 
 def wide_labels(img, cam, sc, t):
@@ -620,14 +639,14 @@ def wide_labels(img, cam, sc, t):
     if cam.d > 1.5 and cam.d <= 6.5:
         # 中ぐらいの拡大：奉天・長春・営口の名札（占領の日付）
         pass
-    if cam.d > 6 and S('gov') + 0.3 <= t < S('res') + 1.4:
+    if cam.d > 6 and S('gov') + 0.3 <= t < S('res') + 2.4:
         if S('gov') + 0.8 <= t < S('gov') + 3.3:
             tag(cam, ImageDraw.Draw(ov), *ARR_JILIN[1], '第2師団', JP, 30, -95, 28, sub='9月21日')
             tag(cam, ImageDraw.Draw(ov), 124.3, 40.3, '朝鮮軍（日本軍）', JP, 190, 55, 28, sub='混成第39旅団・9月21日')
-        if S('gov') + 3.5 <= t < S('res') + 1.4:
-            tag(cam, ImageDraw.Draw(ov), 123.3, 46.0, '11月19日', JP, -150, -30, 26)
-        if S('gov') + 4.8 <= t < S('res') + 1.4:
-            tag(cam, ImageDraw.Draw(ov), *CITYPOS['qiqihar'], '主力は撤退、一部が残る', GOLD, -250, 125, 26)
+        if S('gov') + 3.5 <= t < S('res') + 2.4:
+            tag(cam, ImageDraw.Draw(ov), *CITYPOS['qiqihar'], '11月19日', JP, -140, -30, 26)
+        if S('gov') + 4.8 <= t < S('res') + 2.4:
+            tag(cam, ImageDraw.Draw(ov), *CITYPOS['qiqihar'], '主力は撤退、一部が残る', GOLD, -230, 70, 26)
     return Image.alpha_composite(img.convert('RGBA'), ov)
 
 def legend(dr):
@@ -684,7 +703,7 @@ def overlays(sc, t, img, cam):
                 d.text((W // 2, 428 + 38 + 52 * r_i), r_, font=F(fit_font(r_, 36, W - 130, 28)), fill=(255, 240, 205, int(255 * k)), anchor='mm')
             img = Image.alpha_composite(img, ov)
     img = bubbles(sc, t, img, cam)
-    if sc.S('res') + 0.5 <= t:
+    if sc.S('res') + 2.2 <= t:
         img = result_panel(sc, t, img)
     if sc.S('next') - 0.2 <= t:
         img = next_card(sc, t, img)
@@ -702,7 +721,7 @@ def bubbles(sc, t, img, cam):
     S, E = sc.S, sc.E
     q = cam.p(*M(*PBLAST), 0.0)
     if not q: return img
-    items = [(sc.S('qi') + 0.15, E('q') - 0.1, '関東軍の発表：中国軍の仕業', None, 520, (255, 250, 238), (110, 100, 90)),
+    items = [(sc.S('qi') + 0.15, E('q') - 0.1, '関東軍の発表：中国軍のしわざ', None, 520, (255, 250, 238), (110, 100, 90)),
              (sc.S('q') + 0.15, E('q') - 0.1, '戦後の証言などで、関東軍の一部が\n爆破したことが分かっている', 'のちに分かったこと', 660, (255, 240, 196), (150, 120, 40))]
     for a, b, txt, head, ycen, fill, line in items:
         k = min(sm((t - a) / 0.35), 1 - sm((t - (b + 0.2)) / 0.4))
@@ -751,9 +770,9 @@ def draw_sub(img, line, s):
 # ---------- 結果パネル ----------
 RANGE_HI = {'JP': 25, 'CN': 500}      # 資料による数字の幅の上限（棒のうす色の部分）
 def result_panel(sc, t, img):
-    S = sc.S('res') + 1.6
+    S = sc.S('res') + 3.2                   # 占領（錦州・ハルビン）を2秒以上見せてから結果パネル（約48.5秒〜）
     a = sm((t - (S - 0.8)) / 0.5)
-    ak = sm((t - (S - 0.4)) / 0.5)
+    ak = sm((t - (S - 0.05)) / 0.35)          # 背景が暗くなってから棒と文字を出す（透けて見えないように）
     kb = a * (1 - sm((t - (sc.S('next') + 0.15)) / 0.3))
     k = ak * (1 - sm((t - (sc.S('next') - 0.35)) / 0.3))
     if kb <= 0.01: return img
@@ -764,16 +783,17 @@ def result_panel(sc, t, img):
     cam = Cam(0, 0.7, 8.6, 36); cam.cy = H * 0.52
     d2 = ImageDraw.Draw(ov)
     d2.text((W // 2, 520), sc.result_title, font=F(fit_font(sc.result_title, 42, W - 100, 28)), fill=(255, 255, 255, int(255 * k)), anchor='mm')
-    d2.text((W // 2, 575), '濃い色＝最も少ない数字　うすい色＝資料に書かれた幅', font=F(28), fill=(200, 214, 230, int(255 * k)), anchor='mm')
+    d2.text((W // 2, 575), '濃い色＝図の幅の下限　うすい色＝図の幅の上限（ほかの数字は概要欄）', font=F(fit_font('濃い色＝図の幅の下限　うすい色＝図の幅の上限（ほかの数字は概要欄）', 28, W - 60, 22)), fill=(200, 214, 230, int(255 * k)), anchor='mm')
     n = len(items)
     hi = [max(it[1], RANGE_HI.get(it[3], it[1])) for it in items]; vmax = max(hi)
     COL = {'JP': JP, 'CN': CN}
     for i, it in enumerate(items):
         nm, val, disp, key = it[0], it[1], it[2], it[3]
-        grow = sm((t - S - 0.3 - 0.35 * i) / 0.9) * k
+        grow = sm((t - S - 0.1 - 0.25 * i) / 0.7) * k
         x = (i - (n - 1) / 2) * 3.6
         col = COL[key]
-        def bar(h_, alpha, outline_a):
+        def bar(h_, light):
+            """棒を描く。light=True はうすい色（上限）。背景を透かさないよう、パネルの地の色と混ぜた不透明な色で描く"""
             faces = box_faces(x, 0, 0, 1.0, 1.0, max(0.02, h_), 0)
             its = []
             for f in faces:
@@ -782,11 +802,12 @@ def result_panel(sc, t, img):
                 its.append((sum(q[2] for q in pr) / 4, [(q[0], q[1]) for q in pr], shade(f)))
             its.sort(key=lambda z: -z[0])
             for _, pts, sh in its:
-                c = tuple(min(255, int(col[j] * (0.45 + 0.75 * sh))) for j in range(3)) + (int(alpha * k),)
-                d2.polygon(pts, fill=c, outline=(20, 8, 8, int(outline_a * k)))
+                c = tuple(min(255, int(col[j] * (0.45 + 0.75 * sh))) for j in range(3))
+                if light: c = mix(c, (4, 8, 18), 0.62)
+                d2.polygon(pts, fill=c + (int(255 * k),), outline=(20, 8, 8, int(255 * k)) if not light else mix(c, (255, 255, 255), 0.25) + (int(255 * k),))
         hgt_hi = hi[i] / vmax * 2.6 * grow; hgt = val / vmax * 2.6 * grow
-        if hi[i] > val: bar(hgt_hi, 95, 160)
-        bar(hgt, 255, 255)
+        if hi[i] > val: bar(hgt_hi, True)
+        bar(hgt, False)
         q = cam.p(x, 0, max(0.02, hgt_hi))
         if q:
             rows_ = disp.split('\n')
