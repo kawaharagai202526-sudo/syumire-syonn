@@ -33,7 +33,7 @@
 - 内閣は、NSDAP以外（DNVP、無所属）が多数。ヒトラー・フリック・ゲーリングの3名がNSDAP。【確認】DHM、en「Hitler cabinet」
 
 ## 4. その後の影響（次回以降。動画では触れる程度）
-- 1933年2月1日：ヒトラーの要請で国会を解散、総選挙へ。【確認】ja「パウル・フォン・ヒンデンブルク」
+- 1933年2月1日：ヒトラーの要請で国会を解散、総選挙へ。【確認】ja「パウル・フォン・ヒンデンブルク」、DHM「Reichstagswahl 1933」（任命の2日後に解散）
 - 1933年2月下旬：国会議事堂放火事件（詳細は次回。共産党に責任が負わされた。「真相は諸説」の扱いにする）。【確認】en「Machtergreifung」「March 1933 German federal election」（日付の正確な確定は次回で確認）
 - 1933年3月5日：総選挙。NSDAP 43.9%（17,277,180票）、288/647議席で過半数に届かず。DNVPを含む「白黒赤戦線」は7.97%・52議席。投票率88.74%。en は、非常令がテールマンら共産党の指導者・党員約4,000人の逮捕を可能にしたと記す（逮捕の実数は未確認）。【確認】en「March 1933 German federal election」
 - 全権委任法（1933年3月）：次回。日付・内容は本メモでは未確認。
@@ -97,6 +97,7 @@
 - https://ja.wikipedia.org/wiki/世界恐慌（WebFetch。ドイツの節）
 - https://encyclopedia.ushmm.org/content/en/article/hitler-comes-to-power（WebFetch）
 - https://www.dhm.de/lemo/kapitel/ns-regime/etablierung-der-ns-herrschaft/ernennung-hitlers-zum-reichskanzler（WebFetch は転送エラーのため curl で全文取得。本文の利用は「CC BY-NC-SA 4.0」の表示に従う）
+- https://www.dhm.de/lemo/kapitel/ns-regime/etablierung-der-ns-herrschaft/reichstagswahl-1933（curl で全文取得。「任命の2日後にヒトラーが国会を解散させた」、1933年3月5日の結果を確認。CC BY-NC-SA 4.0 の表示に従う）
 - Commons：https://commons.wikimedia.org/wiki/File:PapenSchleicher0001.jpg、https://commons.wikimedia.org/wiki/File:Paul_von_Hindenburg_in_1933.jpg、https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_102-15347,_Berlin,_Ernennung_Adolf_Hitlers_zum_Reichskanzler.jpg（ライセンス欄を確認）
 
 ## 10. 未確認・確認できなかった項目
