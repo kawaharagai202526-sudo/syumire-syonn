@@ -337,8 +337,8 @@ def label_far(img, sc, t, cam):
     if a_ger > 0.01:
         q = cam.p(*GER_C, 0.1)
         if q: text(d, (q[0], q[1]), 'ドイツ国', 54, (255, 255, 255), sw=5)
-        q = cam.p(*M(20.9, 54.0), 0.1)
-        if q: text(d, (q[0], q[1]), '東プロイセン', 26, (225, 232, 240), sw=3)
+        q = cam.p(*M(20.9, 52.75), 0.1)                      # 輪郭から離して、島の南の海側に置く
+        if q: text(d, (q[0], q[1]), '東プロイセン', 28, (225, 232, 240), sw=3)
     img = commit(img, lay, a_ger)
     lay, d = new_layer()
     q = cam.p(BERLIN[0], BERLIN[1], 0.1)
@@ -405,7 +405,7 @@ def plates(img, sc, t, cam):
         pr = ramp(t, ss(2, 1) + 2.3, ss(2, 1) + 3.0)
         arrow2d(d, (XL + 80, yrow), (XR - 70, yrow), PRES, pr)
         if pr > 0.5: sublabel(d, bx, yrow - 50, '支える', PRES, 30)
-        sublabel(d, bx + 190, by + 70, 'ヴィルヘルム通り', (225, 232, 240), 26)
+        chip(d, (bx + 190, by + 70), 'ヴィルヘルム通り', 26, (150, 184, 220))
         img = commit(img, lay, a)
     # ---- 【4】ナチ党→大統領「首相の就任を要求」（矢印は大統領の手前で止める） ----
     a = win(t, S(4) + 0.4, E(4) - 0.05, 0.4, 0.35)
@@ -420,7 +420,7 @@ def plates(img, sc, t, cam):
         if t > S(4) + 2.4: sublabel(d, XR, yrow - 52, 'ヒンデンブルク', (232, 236, 242), 26)
         img = commit(img, lay, a)
     # ---- 【6】前半：パーペンら→（説得）→大統領→（任命）→首相 ----
-    a = win(t, S(6) + 0.5, ss(6, 2) - 0.1, 0.4, 0.35)
+    a = win(t, S(6) + 0.5, ss(6, 2) + 0.05, 0.4, 0.2)
     if a > 0.01:
         lay, d = new_layer()
         X1, X2, X3 = bx - 330, bx, bx + 330
@@ -434,7 +434,7 @@ def plates(img, sc, t, cam):
             chip(d, (X3, yrow), '首相', 34, CHAN)
             arrow2d(d, (X2 + 66, yrow), (X3 - 62, yrow), PRES, ramp(t, ss(6, 1) + 0.2, ss(6, 1) + 0.9))
             if t > ss(6, 1) + 0.5: sublabel(d, (X2 + X3) / 2, yrow - 50, '任命（大統領）', PRES, 28)
-            if t > ss(6, 1) + 0.8: sublabel(d, X3, yrow + 54, 'ヒトラー（ナチ党）', (232, 236, 242), 28)
+            if t > ss(6, 1) + 0.5: sublabel(d, X3, yrow + 54, 'ヒトラー（ナチ党）', (232, 236, 242), 28)
         img = commit(img, lay, a)
     # ---- 【7】後半：大統領→国会「解散」 ----
     a = win(t, S(7) + 1.6, E(7) + 0.3, 0.4, 0.3)
@@ -471,7 +471,7 @@ def next_marker(img, sc, t, cam):
 
 def legend_layer(alpha):
     lay, dr = new_layer()
-    x0, y0 = 50, 1296
+    x0, y0 = 50, 1256
     dr.rounded_rectangle((x0, y0, x0 + 600, y0 + 96), 14, fill=(8, 16, 30, 255), outline=(110, 150, 190, 255), width=2)
     yy = y0 + 28
     dr.rectangle((x0 + 18, yy - 13, x0 + 50, yy + 13), fill=G_TOP + (255,), outline=G_LINE + (255,), width=3)
@@ -489,20 +489,21 @@ GCAM = Cam(0.0, -0.2, 8.0, 66, H * 0.52)
 def bx_(v): return -3.0 + v * 0.1                       # 得票率(%) → 横の座標
 
 def bar_chart(dr, cam, prog_july, show_line, prog_nov, t_now, mini=False, show_first=0.0):
-    base = [(-3.35, -2.0), (3.35, -2.0), (3.35, 1.6), (-3.35, 1.6)]
+    base = [(-3.35, -2.15), (3.35, -2.15), (3.35, 1.95), (-3.35, 1.95)]   # 枠。文字は枠線から離して置く
     q = poly_clip(cam, base, 0.0)
     if q: dr.polygon(q, fill=(16, 26, 44, 255), outline=(110, 150, 190, 255))
     sz = (30, 44, 30, 26, 32) if not mini else (24, 34, 24, 22, 26)   # 行ラベル, 値, 11月ラベル, 目盛り, 第一党
     DK = (18, 26, 42, 255)
-    q0 = cam.p(bx_(0), -2.0, 0.0)
-    if q0: dr.text((q0[0], q0[1] + 24), '0%', font=F(sz[3]), fill=(200, 212, 228, 255), anchor='mm')
+    q0 = cam.p(bx_(0), -1.6, 0.0)
+    if q0: dr.text((q0[0], q0[1]), '0%', font=F(sz[3]), fill=(200, 212, 228, 255), anchor='mm')
     # 7月の棒
     yc, wd, hh = 0.45, 0.95, 0.42
     v7 = 37.3 * prog_july
     if prog_july > 0.01:
         draw_box(dr, cam, (bx_(0) + bx_(v7)) / 2, yc, 0.0, bx_(v7) - bx_(0), wd, hh, BAR1)
-        qt = cam.p(bx_(v7) - 0.1, yc - wd * 0.15, hh)
-        if qt: dr.text((qt[0], qt[1] - 2), '%.1f%%' % v7, font=F(sz[1]), fill=DK, anchor='rm')
+        if prog_july >= 0.995:                       # 棒が伸び切ってから、最終値「37.3%」だけを棒の内側に出す（伸びる途中の値は出さない）
+            qt = cam.p(bx_(37.3) - 0.1, yc - wd * 0.15, hh)
+            if qt: dr.text((qt[0], qt[1] - 2), '37.3%', font=F(sz[1]), fill=DK, anchor='rm')
     ql = cam.p(bx_(0), yc + wd / 2, hh)
     s_ = 'ナチ党　1932年7月'
     if ql:
@@ -512,13 +513,12 @@ def bar_chart(dr, cam, prog_july, show_line, prog_nov, t_now, mini=False, show_f
             chip(dr, (ql[0] + 4 + tw + 90, ql[1] - 30), '第一党', sz[4], GOLD)
     # 50%の線（過半数）：床に敷いた帯
     if show_line > 0.01:
-        yb0, yb1 = -1.85, 1.45
+        yb0, yb1 = -1.85, 1.2
         yy1 = lerp(yb0, yb1, show_line)
         draw_box(dr, cam, bx_(50), (yb0 + yy1) / 2, 0.0, 0.07, max(0.01, yy1 - yb0), 0.12, GOLD)
-        qa = cam.p(bx_(50), 1.6, 0.0)
+        qa = cam.p(bx_(50), 1.55, 0.0)
         if qa and show_line > 0.9:
             s2 = '過半数（50%）'
-            qa = (qa[0], qa[1] - 24)
             bb = dr.textbbox((qa[0], qa[1] + 0), s2, font=F(sz[0]), anchor='mm')
             dr.rounded_rectangle((bb[0] - 12, bb[1] - 8, bb[2] + 12, bb[3] + 8), 12, fill=(10, 20, 36, 255), outline=GOLD + (255,), width=3)
             dr.text((qa[0], qa[1]), s2, font=F(sz[0]), fill=(255, 240, 205, 255), anchor='mm')
@@ -527,24 +527,25 @@ def bar_chart(dr, cam, prog_july, show_line, prog_nov, t_now, mini=False, show_f
         yc2, wd2, h2 = -0.95, 0.6, 0.26
         v11 = 33.1 * prog_nov
         draw_box(dr, cam, (bx_(0) + bx_(v11)) / 2, yc2, 0.0, bx_(v11) - bx_(0), wd2, h2, BAR2)
-        qt = cam.p(bx_(v11) - 0.1, yc2, h2)
-        if qt: dr.text((qt[0], qt[1]), '%.1f%%' % v11, font=F(sz[2] + 2), fill=(255, 255, 255, 255), anchor='rm', stroke_width=3, stroke_fill=(8, 14, 26, 255))
+        qt = cam.p(bx_(33.1) + 0.2, yc2, h2)         # 数値は最初から「33.1%」で固定（棒の右の外側）
+        na = int(255 * ramp(prog_nov, 0.15, 0.6))
+        if qt and na > 0: dr.text((qt[0], qt[1]), '33.1%', font=F(sz[2] + 6), fill=(255, 255, 255, na), anchor='lm', stroke_width=3, stroke_fill=(8, 14, 26, na))
         ql = cam.p(bx_(0), yc2 + wd2 / 2, h2)
         if ql: dr.text((ql[0] + 4, ql[1] - 26), 'ナチ党　1932年11月', font=F(sz[2]), fill=(225, 232, 242, 255), anchor='lm')
 
 def graph_panel(img, sc, t):
     S3, E3, ss = sc.S(3), sc.E(3), sc.ss
-    bg = ramp(t, S3 - 0.18, S3 + 0.22) * (1 - ramp(t, E3 + 0.14, E3 + 0.48))
+    bg = ramp(t, S3 - 0.18, S3 + 0.22) * (1 - ramp(t, E3 + 0.7, E3 + 1.05))
     img = panel_bg(img, bg)
-    ck = ramp(t, S3 + 0.2, S3 + 0.5) * (1 - ramp(t, E3 - 0.15, E3 + 0.15))
+    ck = ramp(t, S3 + 0.2, S3 + 0.5) * (1 - ramp(t, E3 + 0.55, E3 + 0.85))
     if ck > 0.01:
         lay, d = new_layer()
         d.text((W // 2, 505), 'ナチ党の得票率（国会選挙）', font=F(42), fill=(255, 255, 255, 255), anchor='mm')
-        pj = ramp(t, S3 + 0.6, ss(3, 1) - 1.0)
+        pj = ramp(t, S3 + 0.6, S3 + 3.2)
         line = ramp(t, ss(3, 1) + 0.15, ss(3, 1) + 0.85)
-        pn = ramp(t, ss(3, 1) + 1.7, ss(3, 1) + 2.4)
-        bar_chart(d, GCAM, pj, line, pn, t, show_first=ramp(t, ss(3, 1) - 1.0, ss(3, 1) - 0.6))
-        d.text((W // 2, 1285), '他の党は省略。数字は資料により0.1ポイントほどの差があります。', font=F(fit_font('他の党は省略。数字は資料により0.1ポイントほどの差があります。', 26, W - 100, 20)), fill=(190, 204, 222, 255), anchor='mm')
+        pn = ramp(t, ss(3, 1) + 0.85, ss(3, 1) + 1.35)
+        bar_chart(d, GCAM, pj, line, pn, t, show_first=ramp(t, S3 + 3.2, S3 + 3.6))
+        d.text((W // 2, 1325), '他の党は省略。数字は資料により0.1ポイントほどの差があります。', font=F(fit_font('他の党は省略。数字は資料により0.1ポイントほどの差があります。', 26, W - 100, 20)), fill=(190, 204, 222, 255), anchor='mm')
         img = commit(img, lay, ck)
     return img
 
@@ -552,20 +553,17 @@ def graph_panel(img, sc, t):
 CCAM = Cam(0.0, 0.0, 7.2, 50, H * 0.51)
 TBL = (3.1, 1.75)
 def make_tokens():
+    """白い丸（保守派・無所属ほか）は8個だけ、大きさは灰と同じ。総数は断定せず、文字で「多数」と添える。"""
     toks = []
-    for j in range(-7, 8):
-        y = j * 0.40
-        for i in range(-10, 11):
-            x = i * 0.46 + (0.23 if j % 2 else 0.0)
-            if abs(x) < 3.9 and abs(y) < 2.5: toks.append([x, y])
+    for k in range(8):
+        a = k * math.pi / 4 + math.pi / 8
+        toks.append([2.3 * math.cos(a), 1.3 * math.sin(a)])
+    toks += [[-0.6, 0.3], [0.6, 0.3], [0.0, -0.5]]      # 灰の3つ（三角形）
     return toks
 TOKS = make_tokens()
-def _near(p): return math.hypot(p[0] - 0.23, p[1] - 0.13)
-GRAYIDX = sorted(range(len(TOKS)), key=lambda i: _near(TOKS[i]))
-# 三角形に並ぶ3つ（互いに隣り合う）
-_c = [i for i in range(len(TOKS)) if (abs(TOKS[i][0] - 0.0) < 1e-6 and abs(TOKS[i][1]) < 1e-6) or (abs(TOKS[i][0] - 0.46) < 1e-6 and abs(TOKS[i][1]) < 1e-6) or (abs(TOKS[i][0] - 0.23) < 1e-6 and abs(TOKS[i][1] - 0.40) < 1e-6)]
-GRAY3 = _c
-TOKR, TOKH = 0.19, 0.13
+GRAY3 = [8, 9, 10]
+WHITE_PT = TOKS[4]                                   # 札の引き出し線の先（白い丸のひとつ）
+TOKR, TOKH = 0.34, 0.2
 
 def draw_token(dr, cam, x, y, g, top, side):
     r = TOKR * (0.55 + 0.45 * g); h = TOKH * g
@@ -625,15 +623,15 @@ def cabinet_panel(img, sc, t, which):
         ck = ramp(t, S5 + 0.15, S5 + 0.45) * (1 - ramp(t, E5 - 0.25, E5 + 0.05))
         cam = Cam(0.0, 0.0, lerp(9.4, 8.2, ramp(t, S5, E5)), 56, H * 0.51)
     else:
-        bg = ramp(t, ss(6, 2) - 0.3, ss(6, 2) + 0.1) * (1 - ramp(t, E6 + 0.15, E6 + 0.5))
-        ck = ramp(t, ss(6, 2) + 0.1, ss(6, 2) + 0.4) * (1 - ramp(t, E6 - 0.05, E6 + 0.25))
+        bg = ramp(t, ss(6, 2) - 0.2, ss(6, 2) + 0.15) * (1 - ramp(t, E6 + 0.15, E6 + 0.5))
+        ck = ramp(t, ss(6, 2) + 0.0, ss(6, 2) + 0.3) * (1 - ramp(t, E6 - 0.05, E6 + 0.25))
         cam = Cam(0.0, 0.0, 8.2, 56, H * 0.51)
     img = panel_bg(img, bg)
     if ck <= 0.01: return img
     if which == 5:
         lay = cabinet_tokens(img, cam, 1.0, S5 + 0.5, 'recolor', t, ss(5, 1) + 0.1, ck)
     else:
-        lay = cabinet_tokens(img, cam, 1.0, ss(6, 2) - 0.05, 'pop', t, ss(6, 2) + 0.6, ck)
+        lay = cabinet_tokens(img, cam, 1.0, ss(6, 2) - 0.05, 'pop', t, ss(6, 2) + 0.25, ck)
     d = ImageDraw.Draw(lay)
     # 机の外にはみ出した丸を切る（端を枠で切る＝数えられない群れ）
     lay.putalpha(ImageChops.multiply(lay.getchannel('A'), ImageChops.lighter(table_mask(cam), _table_front_mask(cam))))
@@ -642,7 +640,7 @@ def cabinet_panel(img, sc, t, which):
     yb = 1290
     if which == 5:
         a1 = ramp(t, S5 + 1.3, S5 + 1.7); a2 = ramp(t, ss(5, 1) + 0.5, ss(5, 1) + 0.9)
-        wt = cam.p(-2.0, -0.7, 0.13); gt = cam.p(TOKS[GRAY3[0]][0], TOKS[GRAY3[0]][1], 0.13)
+        wt = cam.p(WHITE_PT[0], WHITE_PT[1], 0.2); gt = cam.p(TOKS[GRAY3[1]][0], TOKS[GRAY3[1]][1], 0.2)
         if a1 > 0.01 and wt:
             L2 = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d2 = ImageDraw.Draw(L2)
             d2.line([(300, yb - 30), (wt[0], wt[1])], fill=(18, 22, 30, 255), width=7); d2.line([(300, yb - 30), (wt[0], wt[1])], fill=(246, 238, 208, 255), width=3)
@@ -654,9 +652,9 @@ def cabinet_panel(img, sc, t, which):
             chip(d2, (790, yb), 'ナチ党（少数）', 32, NAZI)
             L2.putalpha(L2.getchannel('A').point(lambda v: int(v * a2))); lay = Image.alpha_composite(lay, L2)
     else:
-        t0 = ss(6, 2) + 0.6
-        a1 = ramp(t, ss(6, 2) + 0.6, ss(6, 2) + 1.0); a2 = ramp(t, t0 + 1.0, t0 + 1.4)
-        gt = cam.p(TOKS[GRAY3[0]][0], TOKS[GRAY3[0]][1], 0.13); wt = cam.p(-2.0, -0.7, 0.13)
+        t0 = ss(6, 2) + 0.3                          # 字幕「ナチ党の閣僚は首相を含め3人」の直後に、灰3つと札を出す
+        a1 = ramp(t, t0 + 0.3, t0 + 0.7); a2 = ramp(t, t0 + 0.15, t0 + 0.55)
+        gt = cam.p(TOKS[GRAY3[1]][0], TOKS[GRAY3[1]][1], 0.2); wt = cam.p(WHITE_PT[0], WHITE_PT[1], 0.2)
         if a1 > 0.01 and wt:
             L2 = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d2 = ImageDraw.Draw(L2)
             d2.line([(300, yb - 30), (wt[0], wt[1])], fill=(18, 22, 30, 255), width=7); d2.line([(300, yb - 30), (wt[0], wt[1])], fill=(246, 238, 208, 255), width=3)
@@ -671,8 +669,8 @@ def cabinet_panel(img, sc, t, which):
             gq = cam.p(TOKS[GRAY3[1]][0], TOKS[GRAY3[1]][1], 0.13)
             L3 = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d3 = ImageDraw.Draw(L3)
             gq0 = cam.p(TOKS[GRAY3[2]][0], TOKS[GRAY3[2]][1], 0.13)
-            chip(d3, (gq0[0], gq0[1] - 78), '首相', 28, CHAN)
-            d3.line([(gq0[0], gq0[1] - 56), (gq0[0], gq0[1] - 18)], fill=(246, 238, 208, 255), width=3)
+            chip(d3, (gq0[0], gq0[1] + 70), '首相', 28, CHAN)                       # 手前の灰の丸（首相）の真下に札
+            d3.line([(gq0[0], gq0[1] + 46), (gq0[0], gq0[1] + 16)], fill=(246, 238, 208, 255), width=3)
             L3.putalpha(L3.getchannel('A').point(lambda v: int(v * a2))); lay = Image.alpha_composite(lay, L3)
     return commit(img, lay, ck)
 
@@ -774,11 +772,16 @@ def overlays(sc, t, img):
         k = min(ramp(t, 0.35, 0.65), 1 - ramp(t, 5.25, 5.6))
         if k > 0.01:
             lay, d = new_layer()
-            fs = fit_font(sc.notice_open, 30, W - 130, 24)
-            tw = int(ImageDraw.Draw(Image.new('RGB', (4, 4))).textlength(sc.notice_open, font=F(fs)))
-            x0 = (W - tw) // 2 - 30
-            d.rounded_rectangle((x0, 440, W - x0, 520), 16, fill=(40, 30, 10, 255), outline=GOLD + (255,), width=3)
-            d.text((W // 2, 480), sc.notice_open, font=F(fs), fill=(255, 240, 205, 255), anchor='mm')
+            head, _, rest = sc.notice_open.partition('。')
+            rows = [head + '。', rest] if rest else [sc.notice_open]
+            fs = min(fit_font(r_, 34, W - 130, 30) for r_ in rows)
+            mdr = ImageDraw.Draw(Image.new('RGB', (4, 4)))
+            tw = int(max(mdr.textlength(r_, font=F(fs)) for r_ in rows))
+            x0 = max(30, (W - tw) // 2 - 30)
+            lh = fs + 8; h = lh * len(rows) + 24
+            d.rounded_rectangle((x0, 420, W - x0, 420 + h), 16, fill=(40, 30, 10, 255), outline=GOLD + (255,), width=3)
+            for k_, r_ in enumerate(rows):
+                d.text((W // 2, 420 + 12 + lh * k_ + lh // 2), r_, font=F(fs), fill=(255, 240, 205, 255), anchor='mm')
             img = commit(img, lay, k)
     return img
 
@@ -796,7 +799,7 @@ def render(sc, t):
     img = plates(img, sc, t, cam)
     img = next_marker(img, sc, t, cam) if t > sc.S(8) else img
     # 凡例（パネルや次回予告の板が出ている間は消す）
-    cover = max(ramp(t, sc.S(3) - 0.18, sc.S(3) + 0.22) * (1 - ramp(t, sc.E(3) + 0.14, sc.E(3) + 0.48)),
+    cover = max(ramp(t, sc.S(3) - 0.18, sc.S(3) + 0.22) * (1 - ramp(t, sc.E(3) + 0.7, sc.E(3) + 1.05)),
                 ramp(t, sc.S(5) - 0.2, sc.S(5) + 0.2) * (1 - ramp(t, sc.E(5), sc.E(5) + 0.35)),
                 ramp(t, sc.ss(6, 2) - 0.3, sc.ss(6, 2) + 0.1) * (1 - ramp(t, sc.E(6) + 0.15, sc.E(6) + 0.5)),
                 ramp(t, sc.S(8) + 0.0, sc.S(8) + 0.4))
