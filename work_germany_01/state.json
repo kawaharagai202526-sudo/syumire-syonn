@@ -1,7 +1,7 @@
 {
  "series": "germany",
  "n": 1,
- "stage": "1_running",
+ "stage": "1_done",
  "created": "2026-12-19T17:53:40+09:00",
  "steps": {
   "s1.research": {
@@ -30,6 +30,10 @@
   },
   "s1.description": {
    "at": "2026-12-19T18:17:49+09:00",
+   "note": ""
+  },
+  "s1.audit_description": {
+   "at": "2026-12-19T18:24:39+09:00",
    "note": ""
   }
  },
