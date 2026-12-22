@@ -247,7 +247,7 @@ static inline void setRay(RTCRay16 &r, int i, V3 o, V3 d, float tn, float tf, fl
 
 static std::atomic<uint64_t> gT[8]; static inline uint64_t tsc() { return __builtin_ia32_rdtsc(); }
 // 標本点の表: 円盤(渦巻き)・正方形(格子ずらし)。画素ごとに回転/ずらして使う
-struct STab { float dx[64], dy[64], su[64], sv[64], tt[64], px[64], py[64]; int n = 0; };
+struct STab { float dx[128], dy[128], su[128], sv[128], tt[128], px[128], py[128]; int n = 0; };
 static STab mkTab(int n) {
   STab t; t.n = n; auto tent = [](float q) { q *= 2; return q < 1 ? std::sqrt(q) - 1 : 1 - std::sqrt(2 - q); };
   for (int i = 0; i < n; i++) { float r = std::sqrt((i + .5f) / n), a = i * 2.39996323f; t.dx[i] = r * std::cos(a); t.dy[i] = r * std::sin(a); t.su[i] = rev(i) * 2.3283064e-10f; t.sv[i] = sobol2(i) * 2.3283064e-10f; t.tt[i] = ((i * 7) % n + .5f) / n; float u = (i + .5f) / n, v = fr(i * .61803399f + .5f / n); t.px[i] = tent(fr(u)) * .85f; t.py[i] = tent(v) * .85f; }
@@ -383,11 +383,12 @@ void om_frame(Ctx *c, int ni, const int *im, const float *ix, const float *ic, i
 void om_fm_clear(Ctx *c) { c->fm.clear(); }
 void om_fm_add(Ctx *c, int nv, const float *V, const float *N, const float *T, int nf, const u32 *F, const u32 *M) { c->fm.emplace_back(); fill(c->fm.back().m, nv, V, N, T, nullptr, nf, F, M); }
 
-// 本番の描画。aux = [質感3, やわらかい光3, その他3, 法線3, 距離, 物番号, ざらつきの大きさ]
+// 本番の描画。aux = [質感3, やわらかい光3, その他3, 法線3, 距離, 距離のばらつき, ざらつきの大きさ]
 void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
   FrameP f; f.sky = fp[0]; f.sun = fp[1]; f.proj = fp[2]; f.w = ip[0]; f.h = ip[1]; f.spp = ip[2]; f.seed = ip[3]; const float *q = fp + 8; auto g = [&](int i) { return V3{q[i], q[i + 1], q[i + 2]}; };
   f.cp0 = g(0); f.cr0 = g(3); f.cu0 = g(6); f.cf0 = g(9); f.cp1 = g(12); f.cr1 = g(15); f.cu1 = g(18); f.cf1 = g(21); f.tanw0 = q[24]; f.tanw1 = q[25]; f.foc0 = q[26]; f.foc1 = q[27]; f.lens0 = q[28]; f.lens1 = q[29]; f.y0 = ip[4]; f.y1 = ip[5]; f.amb2 = fp[3];
-  const bool fx = ip[6] != 0; const V3 darkAmb{.55f, .7f, 1.f}; const int W = f.w, H = f.h, NB = std::min(4, (f.spp + 15) / 16), nS = NB * 16; const float asp = (float)H / W; const int BN = c->bnN; const u8 *bn = c->bn.data(); const STab T = mkTab(nS);
+  const bool fx = ip[6] != 0; const V3 darkAmb{.55f, .7f, 1.f}; const int W = f.w, H = f.h, NB = std::min(8, (f.spp + 15) / 16), nS = NB * 16; const float asp = (float)H / W; const int BN = c->bnN; const u8 *bn = c->bn.data(); const STab T = mkTab(nS), T2 = mkTab(48), T3 = mkTab(64);
+  const int nR = nS <= 16 ? 4 : nS <= 32 ? 2 : 1; const bool more = nS <= 32;      // ちらつきやすい所だけ標本を足す: 金属の映り込みは1画素64本、日ざしの影のふちは4倍
   RTCIntersectArguments ia; rtcInitIntersectArguments(&ia); ia.flags = RTC_RAY_QUERY_FLAG_COHERENT; RTCOccludedArguments oc; rtcInitOccludedArguments(&oc); oc.flags = RTC_RAY_QUERY_FLAG_COHERENT; RTCOccludedArguments oi; rtcInitOccludedArguments(&oi);
   const float cone = 2 * f.tanw0 / W; const bool hasSun = f.sun > 1e-4f, hasProj = f.proj > 1e-4f, hasSky = f.sky > 1e-4f; const Sun &sn = c->sun; const Env &en = c->env;
   struct CamT { V3 P, R, U, F; float tw, fo, le; }; vector<CamT> cam(nS);           // 露光中のカメラの動き（時刻は標本ごとに固定、画素ごとに順番だけ変える）
@@ -401,7 +402,7 @@ void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
       auto ix = [&](int i, int d) { u32 q = d == 4 || d == 0 ? pf : ph; return p2 ? (int)(((u32)i ^ (q >> (d * 5))) & mk) : (i + (int)((q >> (d * 5)) & 31)) % nS; };
       float rc[6], rs_[6]; for (int k = 0; k < 6; k++) { float an = 2 * PI * (fx && k == 0 ? .37f : o1[k]); rc[k] = std::cos(an); rs_[k] = std::sin(an); }        // 円盤の回転: 0レンズ 1日ざし 2周囲 3つや
       auto disk = [&](int i, int d, float &u, float &v) { int k = ix(i, d); float X = T.dx[k], Y = T.dy[k]; u = X * rc[d] - Y * rs_[d]; v = X * rs_[d] + Y * rc[d]; };
-      V3 sA = v3(0), sE = v3(0), sR = v3(0), sN = v3(0); float sZ = 0, sV = 0, sVm = 0; int obj0 = -1; V3 sC = v3(0);
+      V3 sA = v3(0), sE = v3(0), sR = v3(0), sN = v3(0); float sW = 0, z0 = -1, sZ = 0, sZ2 = 0, sV = 0, sVm = 0; V3 sC = v3(0);
       for (int nb = 0; nb < NB; nb++) {
         AL RTCRayHit16 r; AL int va[16]; V3 O[16], D[16]; float tm[16];
         for (int i = 0; i < 16; i++) {
@@ -431,7 +432,10 @@ void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
         }
         uint64_t c3 = tsc(); tm_[2] += c3 - c2;
         auto occ2 = [&](int *v, RTCRay16 &q, RTCOccludedArguments *ar) { rtcOccluded16(v, c->ss, &q, ar); if (c->ds) { AL int w[16]; bool any = false; for (int i = 0; i < 16; i++) { w[i] = v[i] && q.tfar[i] > 0 ? -1 : 0; any |= w[i] != 0; } if (any) rtcOccluded16(w, c->ds, &q, ar); } };
-        if (anyS) occ2(vs, rs, &oc); if (anyP) occ2(vp, rp, &oc); uint64_t c4 = tsc(); tm_[3] += c4 - c3;
+        float vf[16]; if (anyS) occ2(vs, rs, &oc); int cS = 0, cL = 0; for (int i = 0; i < 16; i++) { bool l = vs[i] && rs.tfar[i] > 0; vf[i] = l; cS += vs[i] != 0; cL += l; }
+        if (more && cL > 0 && cL < cS) { for (int e = 0; e < 3; e++) { AL RTCRay16 rx; AL int vx[16]; for (int i = 0; i < 16; i++) { vx[i] = vs[i]; if (!vs[i]) continue; const Surf &s = S[i]; int k = (e * 16 + i + (int)((ph >> 7) & 31) + nb * 11) % 48; float X = T2.dx[k], Y = T2.dy[k], u = X * rc[1] - Y * rs_[1], v = X * rs_[1] + Y * rc[1]; V3 d = norm(sn.d + sn.e1 * (u * sn.ang) + sn.e2 * (v * sn.ang)); setRay(rx, i, s.P + s.Ng * (.004f + hh[i].t * 2e-5f), d, 0, 1e4f, tm[i]); }
+            occ2(vx, rx, &oc); for (int i = 0; i < 16; i++) if (vs[i] && rx.tfar[i] > 0) vf[i] += 1; } for (int i = 0; i < 16; i++) vf[i] *= .25f; }
+        if (anyP) occ2(vp, rp, &oc); uint64_t c4 = tsc(); tm_[3] += c4 - c3;
         if (anyKS) rtcOccluded16(vkS, c->ss, &rk, &oi); if (anyK && c->ds) { AL int w[16]; for (int i = 0; i < 16; i++) w[i] = vk[i] && rk.tfar[i] > 0 ? -1 : 0; rtcOccluded16(w, c->ds, &rk, &oi); } if (anyM) rtcOccluded16(vm, c->ds, &rm, &oi);
         uint64_t c5 = tsc(); tm_[4] += c5 - c4;
         for (int i = 0; i < 16; i++) {
@@ -439,23 +443,24 @@ void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
           if (s.stat) { V3 am = s.lm.amb * f.sky + s.lm.si * f.sun; { const float q = homo ? 4.f : 2.f; E = s.lm.key * (f.sky * (1 - q * (1 - kv))) + am * (1 - .78f * q * (1 - ao)); } so = clamp01(lum(s.lm.key + s.lm.amb) * .38f); }
           else { PR p = probe(c, s.P, s.N); if (vk[i] && kv > 0) E += wk[i] * f.sky; V3 am = p.amb * f.sky + p.sun * f.sun; E += am * (.2f + .8f * ao); so = clamp01(lum(p.key + p.amb) * .4f) * (.4f + .6f * ao); }
           if (f.amb2 > 0) E += darkAmb * (f.amb2 * (s.stat ? .35f + .65f * clamp01(lum(s.lm.amb) * .5f) : .7f) * (.3f + .7f * ao));
-          V3 sunC = v3(0), Ed = v3(0); if (vs[i] && rs.tfar[i] > 0) { sunC = ws[i]; Ed += sunC; } if (vp[i] && rp.tfar[i] > 0) Ed += wp[i];
+          V3 sunC = v3(0), Ed = v3(0); if (vf[i] > 0) { sunC = ws[i] * vf[i]; Ed += sunC; } if (vp[i] && rp.tfar[i] > 0) Ed += wp[i];
           const Mat &m = *s.m; float cs = clamp01(-dot(s.N, D[i])); V3 R = D[i] + s.N * (2 * cs); if (dot(R, s.Ng) < .01f) R = norm(R + s.Ng * (.02f - dot(R, s.Ng))); float om = 1 - cs, fw = om * om; fw = fw * fw * om;
-          auto gloss = [&](float ro) { float u, v; disk(gi, 3, u, v); float r2 = std::min(.98f, u * u + v * v), k = ro * ro * 2 / std::sqrt(1 - r2 * .98f); V3 t, bb; onb(R, t, bb); V3 rd = norm(R + t * (u * k) + bb * (v * k)); return dot(rd, s.Ng) < 0 ? R : rd; };
+          auto gloss = [&](float ro, int e = 0, int ne = 1) { float u, v; if (ne > 1) { int k = ((u32)(gi * ne + e) ^ (ph >> 15)) & 63; float X = T3.dx[k], Y = T3.dy[k]; u = X * rc[3] - Y * rs_[3]; v = X * rs_[3] + Y * rc[3]; } else disk(gi, 3, u, v); float r2 = std::min(.98f, u * u + v * v), k = ro * ro * 2 / std::sqrt(1 - r2 * .98f); V3 t, bb; onb(R, t, bb); V3 rd = norm(R + t * (u * k) + bb * (v * k)); return dot(rd, s.Ng) < 0 ? R : rd; };
           V3 alb = s.alb, rad = s.emi;
           if (m.metal) {
-            V3 F = s.alb + (v3(1) - s.alb) * fw; V3 L = secondary(c, s.P + s.Ng * .006f, gloss(s.rough), tm[i], f, cone + s.rough * .3f, s.rough * .6f, .16f + s.rough * .35f); rad += F * L; if (vs[i] && rs.tfar[i] > 0) { V3 hv = norm(sn.d - D[i]); float nh = std::max(0.f, dot(s.N, hv)), a2 = std::max(.0025f, s.rough * s.rough * s.rough * s.rough), dn = nh * nh * (a2 - 1) + 1; rad += F * sunC * std::min(12.f, a2 / (PI * dn * dn) * .25f); }
+            V3 F = s.alb + (v3(1) - s.alb) * fw; V3 L = v3(0); for (int e = 0; e < nR; e++) L += secondary(c, s.P + s.Ng * .006f, gloss(s.rough, e, nR), tm[i], f, cone + s.rough * .3f, s.rough * .6f, .16f + s.rough * .35f); rad += F * L * (1.f / nR); if (vf[i] > 0) { V3 hv = norm(sn.d - D[i]); float nh = std::max(0.f, dot(s.N, hv)), a2 = std::max(.0025f, s.rough * s.rough * s.rough * s.rough), dn = nh * nh * (a2 - 1) + 1; rad += F * sunC * std::min(12.f, a2 / (PI * dn * dn) * .25f); }
             if (vp[i] && rp.tfar[i] > 0) rad += s.alb * wp[i] * (.7f / PI); alb = v3(0); rad += s.alb * (E + Ed) * (.10f / PI);
           } else if (m.f0 > 0) {
             float F = (m.f0 + (std::max(1 - s.rough, m.f0) - m.f0) * fw) * s.spec; V3 L; if (m.refl) L = secondary(c, s.P + s.Ng * .006f, s.rough > .04f ? gloss(s.rough) : R, tm[i], f, cone + s.rough * .3f, s.rough * .5f, .02f + s.rough * .4f); else L = (envRefl(en, R) + envKey(en, R, s.rough * 1.3f)) * (f.sky * so);
-            rad += L * F; if (vs[i] && rs.tfar[i] > 0) rad += sunC * spS[i]; alb = alb * (1 - F);
+            rad += L * F; if (vf[i] > 0) rad += sunC * spS[i]; alb = alb * (1 - F);
           }
           if (m.sheen > 0) alb = alb * (1 + m.sheen * om * om * om);
-          rad += alb * Ed * (1 / PI); E = E * (1 / PI); { float le = lum(E); sV += le * le; sVm += le; } sA += alb; sC += alb * E; sE += E; sR += rad; sC += rad; sN += s.N; sZ += hh[i].t; if (nb == 0 && i == 0) obj0 = s.obj;
+          rad += alb * Ed * (1 / PI); E = E * (1 / PI); { float le = lum(E); sV += le * le; sVm += le; } sA += alb; sC += alb * E; sE += E; sR += rad; sC += rad; { if (z0 < 0) z0 = hh[i].t; const float wa = lum(alb) + .01f, dz = hh[i].t - z0; sW += wa; sN += s.N * wa; sZ += dz * wa; sZ2 += dz * dz * wa; }      // 手がかり（向き・奥行き）は、やわらかい光をよく返す面ほど重く数える
         }
         c0 = tsc(); tm_[5] += c0 - c5;
       }
-      float k = 1.f / nS; float *o = aux + 15 * ((size_t)(y - f.y0) * W + x); V3 C = (sC - sR) * k, A = sA * k; o[0] = A.x; o[1] = A.y; o[2] = A.z; o[3] = A.x > 1e-4f ? C.x / A.x : sE.x * k; o[4] = A.y > 1e-4f ? C.y / A.y : sE.y * k; o[5] = A.z > 1e-4f ? C.z / A.z : sE.z * k; o[6] = sR.x * k; o[7] = sR.y * k; o[8] = sR.z * k; o[9] = sN.x * k; o[10] = sN.y * k; o[11] = sN.z * k; o[12] = sZ * k; o[13] = obj0; { float mv = sVm * k; o[14] = std::max(0.f, sV * k - mv * mv) * k; }
+      float k = 1.f / nS; float *o = aux + 15 * ((size_t)(y - f.y0) * W + x); V3 C = (sC - sR) * k, A = sA * k; o[0] = A.x; o[1] = A.y; o[2] = A.z; o[3] = A.x > 1e-4f ? C.x / A.x : sE.x * k; o[4] = A.y > 1e-4f ? C.y / A.y : sE.y * k; o[5] = A.z > 1e-4f ? C.z / A.z : sE.z * k; o[6] = sR.x * k; o[7] = sR.y * k; o[8] = sR.z * k; { const float iw = sW > 0 ? 1 / sW : 0, mz = sZ * iw; const V3 gn = dot(sN, sN) > 1e-12f ? norm(sN) : v3(0); o[9] = gn.x; o[10] = gn.y; o[11] = gn.z; o[12] = std::max(0.f, z0) + mz; o[13] = std::sqrt(std::max(0.f, sZ2 * iw - mz * mz)); }      // 最後の1つは、1画素の中の奥行きのばらつき（ふちの画素を見分ける）
+      { float mv = sVm * k; o[14] = std::max(0.f, sV * k - mv * mv) * k; }
     } } for (int k = 0; k < 6; k++) gT[k] += tm_[k]; });
   if (getenv("OM_PROF")) { double t = 0; for (int k = 0; k < 6; k++) t += gT[k]; const char *n[6] = {"rays", "trace", "surf+setup", "sun occ", "soft occ", "shade"}; for (int k = 0; k < 6; k++) printf("%s %.0f%% (%.0f cyc/spl)  ", n[k], 100 * gT[k] / t, gT[k] / ((double)W * (f.y1 - f.y0) * nS)); printf("\n"); fflush(stdout); }
 }

@@ -135,10 +135,12 @@ def quality(n, W=1080):
     t0 = n / FPS; t1 = t0 + SHUT / FPS; a, b = cam(t0), cam(t1); H = W * 16 // 9
     def pj(c, q): d = np.asarray(q, float) - c['p']; z = d @ c['f']; return np.array([d @ c['r'], d @ c['u']]) / z / c['tw'] * W / 2, z
     P = [a['p'] + (a['f'] + a['r'] * sx * a['tw'] + a['u'] * sy * a['tw'] * 16 / 9) * ((0 - a['p'][1]) / (a['f'] + a['r'] * sx * a['tw'] + a['u'] * sy * a['tw'] * 16 / 9)[1]) for sx in (-.8, .8) for sy in (-.8, .8)]; cm = max(np.linalg.norm(pj(a, q)[0] - pj(b, q)[0]) for q in P)
-    p0, p1 = ball(t0)[0], ball(t1)[0]; bm = np.linalg.norm(pj(a, p0)[0] - pj(b, p1)[0]); dof = max(2 * a['lens'] * abs(1 / a['foc'] - 1 / pj(a, q)[1]) / a['tw'] * W / 2 for q in P)
+    p0, p1 = ball(t0)[0], ball(t1)[0]; q0, q1 = pj(a, p0)[0], pj(b, p1)[0]; bm = np.linalg.norm(q0 - q1) if np.linalg.norm(p1 - p0) < 100 and min(max(abs(q[0]) - W / 2, abs(q[1]) - H / 2) for q in (q0, q1)) < 90 else 0; dof = max(2 * a['lens'] * abs(1 / a['foc'] - 1 / pj(a, q)[1]) / a['tw'] * W / 2 for q in P)
     return cm, bm, dof
 def plan(n):
-    cm, bm, dof = quality(n); t = n / FPS; flip = min(abs(t - 28.15), abs(t - 31.15), abs(t - 34.15)) < .22; hard = cm > 12 or bm > 20 or dof > 7 or flip or T_S0 - .1 < t < T_S1 + .9 or T_PROJ - .1 < t < T_ON; return (64 if dof >= 9 else 48 if bm > 60 or cm > 18 else 32 if hard else 16), cm < 14 and dof < 9
+    cm, bm, dof = quality(n); t = n / FPS; flip = min(abs(t - 28.15), abs(t - 31.15), abs(t - 34.15)) < .22; hard = cm > 12 or bm > 20 or dof > 7 or flip or T_S0 - .1 < t < T_S1 + .9 or T_PROJ - .1 < t < T_ON or T_ENTER - .03 < t < T_ENTER + .13 or 52.5 < t < 52.75
+    hook = T_HOOK - .02 < t < T_HOOK + .17           # 「？」が手前から飛んでくる
+    return (128 if bm > 110 else 64 if dof >= 9 or bm > 80 or hook else 48 if bm > 60 or cm > 18 else 32 if hard else 16), cm < 14 and dof < 9
 # ---- 1コマの中身 ----
 def rx(a, p): c, s = np.cos(a), np.sin(a); return np.c_[np.array([[1, 0, 0], [0, c, -s], [0, s, c]]), p]
 T_HOOP = brentq(lambda t: simB(t) - float(B[np.nonzero((B[:, 0] > 2.6) & (B[:, 3] < HOOP[2]))[0][0], 0]), F1 - 2.2, F1 - .3)          # 2回目、輪をくぐる
@@ -224,7 +226,8 @@ class Film:
         S, r = s.S, s.S.r; t0 = n / FPS; t1 = t0 + SHUT / FPS; a, b = s.objs(t0), s.objs(t1); inst = []
         if len(a) == len(b): inst = [(p[0], p[1], q[1] if p[0] == q[0] else p[1], p[2], p[3], p[4]) for p, q in zip(a, b)]
         else: inst = [(p[0], p[1], p[1], p[2], p[3], p[4]) for p in b]
-        ba, bb = s.balls(t0), {k[-1]: k for k in s.balls(t1)}; bl = [(p[0], bb.get(p[-1], p)[0], p[1], p[2], bb.get(p[-1], p)[2], p[3], p[4], p[5]) for p in ba]
+        ba, bb = s.balls(t0), {k[-1]: k for k in s.balls(t1)}; ba = [(bb[p[-1]][0], *p[1:]) if p[-1] in bb and np.linalg.norm(bb[p[-1]][0] - p[0]) > 100 else p for p in ba];      # 現れた瞬間は、ぶれの筋を引かない
+        bl = [(p[0], bb.get(p[-1], p)[0], p[1], p[2], bb.get(p[-1], p)[2], p[3], p[4], p[5]) for p in ba]
         glow = {}
         for q, l in enumerate((s.hits, s.extra)):                # たたかれた音板が光る（玉がいないときの演奏は、引きの絵でも分かるように強く）
             for h, name in l:

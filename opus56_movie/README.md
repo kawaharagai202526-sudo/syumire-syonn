@@ -25,14 +25,14 @@
 
 ```
 pip install numpy scipy numba shapely mapbox_earcut fonttools pillow soundfile
-bash make.sh        # 4コアのCPUで4時間ほど
+bash make.sh        # 4コアのCPUで5時間ほど
 ```
 
 途中で止めても、描き終えたコマの続きから再開します。
 
 ## 数字の出どころ
 
-- FrontierCode 2.0（47.3% → 57.6%）、BenchCAD 2.1（65.3% → 91.4%）、RoboDojo Sim（39.4% → 82.2%）、料金（100万トークンあたり入力$4・出力$20、Opus 5.5 と同じ）:
+- FrontierCode 2.0（47.3% → 57.6%）、BenchCAD 2.1（道具を使える条件、65.3% → 91.4%）、RoboDojo Sim（39.4% → 82.2%）、料金（100万トークンあたり入力$4・出力$20、Opus 5.5 と同じ）:
   Anthropic の公式発表（2026年12月21日、Opus 5.6 の発表記事。https://www.anthropic.com/news から読めます）
 - 「10.8cm」「121回」「68°」は、このフォルダの物理計算の結果です。
 
