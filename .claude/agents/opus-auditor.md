@@ -1,7 +1,7 @@
 ---
 name: opus-auditor
 description: 監査だけを行う担当（台本・映像・概要欄を、資料・フレーム・URLを実際に確認して照合する）。ファイルは作らず、直さない。
-model: opus
+model: claude-opus-5-6
 effort: high
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 ---
