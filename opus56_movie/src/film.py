@@ -107,7 +107,7 @@ def build_text(S):
         x, ls, dz = LAB[k]; z = LANES[k]['z0']; tt = F1 + 3 * k - .15; h = lambda q: HIDE[k] and (HIDE[k][0], HIDE[k][1] + q)
         for i, w in enumerate(ls): t(f'l{k}{i}', w, x, z - dz[i], 5.2, tt + .06 * len(ls[0]) * i, .05, hide=h(.125 * i))
         t(f's{k}', LABELS[k][1], x + .2, z - dz[2], 2.3, tt + .55, .012, mat='gray', depth=.35, hide=h(.25))
-    e = dict(mat='white', depth=1.2, align='c', y=-27.)
+    e = dict(mat='white', depth=.12, align='c', y=-27., font='MPLUSRounded1c-700')
     t('d1', 'この装置は、', 0, 161, 9.4, T_PROJ + .75, .06, t1=T_PROJ + 3.55, **e); t('d2', 'どこにもありません。', 0, 149.5, 9.4, T_PROJ + 1.2, .06, t1=T_PROJ + 3.55, **e)
     t('e1', 'ぜんぶ、', 0, 165.5, 9.4, T_PROJ + 3.9, .06, t1=T_DARK - .1, **e); t('e2', 'Opus 5.6が書いた', 0, 153.5, 9.4, T_PROJ + 4.25, .04, t1=T_DARK - .1, **e); t('e3', 'コードです。', 0, 141.5, 9.4, T_PROJ + 4.8, .06, t1=T_DARK - .1, **e)
     return L
@@ -138,7 +138,7 @@ def quality(n, W=1080):
     p0, p1 = ball(t0)[0], ball(t1)[0]; bm = np.linalg.norm(pj(a, p0)[0] - pj(b, p1)[0]); dof = max(2 * a['lens'] * abs(1 / a['foc'] - 1 / pj(a, q)[1]) / a['tw'] * W / 2 for q in P)
     return cm, bm, dof
 def plan(n):
-    cm, bm, dof = quality(n); t = n / FPS; flip = min(abs(t - 28.15), abs(t - 31.15), abs(t - 34.15)) < .22; hard = cm > 12 or bm > 20 or dof > 7 or flip or T_S0 - .1 < t < T_S1 + .9; return (64 if dof >= 9 else 48 if bm > 60 else 32 if hard else 16), cm < 14 and dof < 9
+    cm, bm, dof = quality(n); t = n / FPS; flip = min(abs(t - 28.15), abs(t - 31.15), abs(t - 34.15)) < .22; hard = cm > 12 or bm > 20 or dof > 7 or flip or T_S0 - .1 < t < T_S1 + .9 or T_PROJ - .1 < t < T_ON; return (64 if dof >= 9 else 48 if bm > 60 or cm > 18 else 32 if hard else 16), cm < 14 and dof < 9
 # ---- 1コマの中身 ----
 def rx(a, p): c, s = np.cos(a), np.sin(a); return np.c_[np.array([[1, 0, 0], [0, c, -s], [0, s, c]]), p]
 T_HOOP = brentq(lambda t: simB(t) - float(B[np.nonzero((B[:, 0] > 2.6) & (B[:, 3] < HOOP[2]))[0][0], 0]), F1 - 2.2, F1 - .3)          # 2回目、輪をくぐる
@@ -238,8 +238,8 @@ TAG_P, TAG_L = np.array([34., -14.2, 131.0]), 10.5          # 値札をつるす
 def build_tag(S):
     """値札（原点 = つるす所）"""
     M = S.M; w, h = 23.4, 28.6; top = -TAG_L + 1.6; sh = g.round_rect(w, h, 2.2).difference(Point(0, h / 2 - 1.9).buffer(.62)); O = (0, 0, top - h / 2); ms = [g.extrude(sh, .7, M['ivory'], M['ply'], bevel=.14, back=True, O=O)]
-    f = lambda s, z, x, c, d=.4, fn='MPLUSRounded1c-800': ms.append(g.extrude(affinity.translate(tx.shape(s, z, fn), 0, x - .37 * z), d, M[c], bevel=.06, bs=2, O=(0, -.7, O[2])))
-    f('Opus 5.6', 4.3, 7.4, 'orange', fn='MPLUSRounded1c-900'); f('値段は、', 4.7, 1.3, 'ink'); f('そのまま。', 4.7, -4.4, 'ink'); f('入力$4・出力$20', 2.35, -9.0, 'ink', .3); f('100万トークンあたり', 1.95, -12.0, 'gray', .25)
+    def f(s, z, x, c, d=.4, fn='MPLUSRounded1c-800'): q = tx.shape(s, z, fn); b = q.bounds; ms.append(g.extrude(affinity.translate(q, -(b[0] + b[2]) / 2, x - .37 * z), d, M[c], bevel=.06, bs=2, O=(0, -.7, O[2])))      # 句読点の余白をのぞいて、見た目の中央に置く
+    f('Opus 5.6', 4.3, 7.4, 'orange', fn='MPLUSRounded1c-900'); f('値段は、', 4.45, 1.4, 'ink'); f('そのまま。', 4.45, -4.2, 'ink'); f('入力$4・出力$20', 2.35, -9.0, 'ink', .3); f('100万トークンあたり', 1.95, -12.0, 'gray', .25)
     for sx in (-.22, .22): ms.append(g.tube(np.array([[sx, -.35 * 0, 0], [sx * 1.2, -.3, -TAG_L * .5], [sx * .3, -.35, top - 1.9 + .5]]), .10, M['string'], 8))
     S.dyn['tag'] = S.r.mesh(g.merge(ms))
 def tag_objs(S, t, o):

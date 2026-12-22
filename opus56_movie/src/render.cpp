@@ -60,6 +60,7 @@ struct Env { V3 up, mid, down; V3 kd, ke1, ke2; float ka, kb; V3 kL; V3 fd; V3 f
 struct Sun { V3 d, e1, e2, L; float ang; int gobo; float gs, gu, gv, sway1, sway2; };
 struct Proj { V3 p, r, u, f; float tw, th; V3 L; int tex; float v0, vspan; V3 amb; };
 
+struct GSeg { V3 p, e, L; float r; }; struct GBlk { V3 c; float r; int a, b; bool cont; };     // 光る線（映り込みを計算で求めるため、区切りごとに球で囲む）
 struct Ctx {
   RTCDevice dev; RTCScene ss = nullptr, ds = nullptr; int nth = 4;
   vector<Mesh> mesh; vector<int> stat; vector<Mat> mat; vector<Tex> tex; float lin[256];
@@ -67,7 +68,7 @@ struct Ctx {
   vector<int> pn; vector<float> px, py, pz, pr;  // 光の標本点 (SH9×RGB×3層)
   Env env; Sun sun; Proj proj; vector<u8> bn; int bnN = 0;
   vector<Inst> inst; vector<Ball> balls; vector<float> cv; vector<u32> ci; vector<V3> cc, ce; vector<FrameMesh> fm; vector<int> fmGeo;
-  int gBall = -1, gCurve = -1, gFM = -1;
+  int gBall = -1, gCurve = -1, gFM = -1; vector<GSeg> gs; vector<GBlk> gb;
 };
 static void par(Ctx *c, int n, int grain, std::function<void(int, int, int)> f) {
   std::atomic<int> nx(0); vector<std::thread> th;
@@ -217,14 +218,27 @@ static V3 projLight(const Ctx *c, V3 P, V3 N, V3 &dir, float &dist) {
   const Tex &t = c->tex[p.tex]; float vv = p.v0 + v * p.vspan; float edge = sstep(0, .03f, u) * sstep(1, .97f, u) * sstep(0, .03f, v) * sstep(1, .97f, v);
   V3 k = tap(c, t, 1, u, vv); return p.L * k * (cs * edge);
 }
-static V3 secondary(const Ctx *c, V3 o, V3 d, float time, const FrameP &f, float cone, float blur) {   // 映り込みの先に見える色
-  HitR h = trace1(c, o, d, .003f, 1e5f, time, true); if (!h.hit) return (envRefl(c->env, d) + envKey(c->env, d, blur)) * f.sky;
-  Surf s; getSurf(c, o, d, time, h, cone, s); V3 E;
+// 細い光る線の映り込み。光線1本ずつの当たり外れでは点々になるので、「この光線が受けもつ広がりの中で線が占める割合」を式で出す
+static V3 glowAt(const Ctx *c, V3 o, V3 d, float tmax, float spread) {
+  V3 sum = v3(0), pv = v3(0); float p1 = 0, p2 = 0; auto flush = [&](float v, V3 L) { if (p1 > 0 && p1 >= p2 && p1 > v) sum += pv * p1; p2 = p1; p1 = v; pv = L; };
+  for (const GBlk &B : c->gb) {
+    if (!B.cont) { flush(0, v3(0)); flush(0, v3(0)); } V3 v = B.c - o; float t = dot(v, d), ds = std::sqrt(std::max(0.f, dot(v, v) - (t > 0 ? t * t : 0.f))), best = 0; V3 bl = v3(0);
+    if (ds - B.r < 3.2f * (.12f + spread * std::max(0.f, t + B.r)) && t > -B.r && t - B.r < tmax + .6f) for (int i = B.a; i < B.b; i++) {
+      const GSeg &g = c->gs[i]; V3 w = o - g.p; float b = dot(d, g.e), cc = dot(g.e, g.e), dd = dot(d, w), ee = dot(g.e, w), den = cc - b * b, q = den > 1e-7f ? clamp01((ee - b * dd) / den) : 0.f, tt = std::max(0.f, q * b - dd); if (tt > tmax + .6f) continue;
+      V3 x = w + d * tt - g.e * q; float sg = g.r * .6f + tt * spread, a = std::min(1.f, .798f * g.r / sg) * std::exp(-dot(x, x) / (2 * sg * sg)); if (a > best) { best = a; bl = g.L; }
+    }
+    flush(best, bl);
+  }
+  flush(0, v3(0)); return sum;
+}
+static V3 secondary(const Ctx *c, V3 o, V3 d, float time, const FrameP &f, float cone, float blur, float spread) {   // 映り込みの先に見える色
+  HitR h = trace1(c, o, d, .003f, 1e5f, time, true); const V3 gl = c->gb.empty() ? v3(0) : glowAt(c, o, d, h.hit ? h.t : 1e5f, spread); if (!h.hit) return (envRefl(c->env, d) + envKey(c->env, d, blur)) * f.sky + gl;
+  Surf s; getSurf(c, o, d, time, h, cone, s); if (s.obj == 300000 && !c->gb.empty()) return gl; V3 E;
   if (s.stat) E = lmTotal(s.lm, f); else { PR p = probe(c, s.P, s.N); E = (p.key + p.amb) * f.sky + p.sun * f.sun; float nl = dot(s.N, c->sun.d); if (nl > 0 && f.sun > 0) E += c->sun.L * (nl * goboAt(c, s.P, 0) * f.sun); }
   V3 col = s.alb * E * (1 / PI) + s.emi;
   if (f.proj > 0) { V3 pd; float ds; col += s.alb * projLight(c, s.P, s.N, pd, ds) * (f.proj / PI); }
   if (s.m->metal) { V3 r = d - s.N * (2 * dot(d, s.N)); V3 e = (envRefl(c->env, r) + envKey(c->env, r, .25f)) * f.sky; col = s.alb * (e * .55f + E * (.45f / PI)); if (f.proj > 0) { V3 pd; float ds; col += s.alb * projLight(c, s.P, s.N, pd, ds) * (f.proj * .6f / PI); } }
-  return col;
+  return col + gl;
 }
 
 #define AL alignas(64)
@@ -361,6 +375,8 @@ void om_frame(Ctx *c, int ni, const int *im, const float *ix, const float *ic, i
     RTCGeometry g = rtcNewGeometry(c->dev, RTC_GEOMETRY_TYPE_ROUND_LINEAR_CURVE); float *v = (float *)rtcSetNewGeometryBuffer(g, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT4, 16, ncv); memcpy(v, cv, 16 * (size_t)ncv); u32 *x = (u32 *)rtcSetNewGeometryBuffer(g, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT, 4, nci); memcpy(x, ci, 4 * (size_t)nci);
     for (int i = 0; i < nci; i++) { const float *q = ccol + 6 * i; c->cc.push_back({q[0], q[1], q[2]}); c->ce.push_back({q[3], q[4], q[5]}); } rtcCommitGeometry(g); rtcAttachGeometryByID(c->ds, g, c->gCurve); rtcReleaseGeometry(g);
   }
+  c->gs.clear(); c->gb.clear(); for (int i = 0; i < nci; i++) if (lum(c->ce[i]) > .25f) { const float *q = cv + 4 * (size_t)ci[i]; V3 a{q[0], q[1], q[2]}, b{q[4], q[5], q[6]}; bool ct = !c->gs.empty() && i > 0 && ci[i] == ci[i - 1] + 1; if (!ct || c->gs.size() - c->gb.back().a >= 8) c->gb.push_back({v3(0), 0, (int)c->gs.size(), 0, ct}); c->gs.push_back({a, b - a, c->ce[i], q[3]}); c->gb.back().b = (int)c->gs.size(); }
+  for (GBlk &B : c->gb) { V3 m = v3(0); for (int i = B.a; i < B.b; i++) m += c->gs[i].p + c->gs[i].e * .5f; B.c = m * (1.f / (B.b - B.a)); for (int i = B.a; i < B.b; i++) for (int k = 0; k < 2; k++) { V3 x = c->gs[i].p + c->gs[i].e * (float)k - B.c; B.r = std::max(B.r, std::sqrt(dot(x, x))); } }
   for (size_t k = 0; k < c->fm.size(); k++) { RTCGeometry g = mkTri(c, c->fm[k].m); rtcAttachGeometryByID(c->ds, g, c->gFM + k); rtcReleaseGeometry(g); }
   rtcCommitScene(c->ds);
 }
@@ -400,7 +416,8 @@ void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
         bool homo = hh[0].hit && !hh[0].dyn; if (homo) { V3 n0 = norm(hh[0].ng); for (int i = 1; i < 16 && homo; i++) homo = hh[i].hit && !hh[i].dyn && hh[i].geom == hh[0].geom && dot(norm(hh[i].ng), n0) > .995f && std::fabs(hh[i].t - hh[0].t) < .02f * hh[0].t; }   // 全部が同じ面なら、質感は1つおきに調べて使い回す
         for (int i = 0; i < 16; i++) {
           vs[i] = vk[i] = vkS[i] = vm[i] = vp[i] = 0; spS[i] = 0; if (!hh[i].hit) { S[i].m = nullptr; Ex[i] = envBase(en, D[i]) * f.sky; continue; }
-          if (homo && (i & 3)) { S[i] = S[i & ~3]; S[i].P = O[i] + D[i] * hh[i].t; } else getSurf(c, O[i], D[i], tm[i], hh[i], cone, S[i]); Surf &s = S[i]; int gi = nb * 16 + i; V3 o = s.P + s.Ng * (.004f + hh[i].t * 2e-5f);
+          bool sh = homo && (i & 3); if (sh) { V3 q = O[i] + D[i] * hh[i].t, e = q - S[i & ~3].P; float w = 2 * cone * hh[i].t; if (dot(e, e) < w * w) { S[i] = S[i & ~3]; S[i].P = q; } else sh = false; }      // ぶれ・ぼけで2画素より離れた所を見ているときは、質感も1つずつ調べる
+          if (!sh) getSurf(c, O[i], D[i], tm[i], hh[i], cone, S[i]); Surf &s = S[i]; int gi = nb * 16 + i; V3 o = s.P + s.Ng * (.004f + hh[i].t * 2e-5f);
           if (hasSun) { float u, v; disk(gi, 1, u, v); V3 d = norm(sn.d + sn.e1 * (u * sn.ang) + sn.e2 * (v * sn.ang)); float nl = dot(s.N, d);
             if (nl > 0 && dot(s.Ng, d) > 0) { V3 dp = s.P - gbP; float gb; if (gbCache >= 0 && dot(dp, dp) < .012f) gb = gbCache; else { gb = gbCache = goboAt(c, s.P, 0); gbP = s.P; }
               if (gb > .004f) { ws[i] = sn.L * (gb * f.sun * nl); vs[i] = -1; anyS = true; setRay(rs, i, o, d, 0, 1e4f, tm[i]);
@@ -427,10 +444,10 @@ void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
           auto gloss = [&](float ro) { float u, v; disk(gi, 3, u, v); float r2 = std::min(.98f, u * u + v * v), k = ro * ro * 2 / std::sqrt(1 - r2 * .98f); V3 t, bb; onb(R, t, bb); V3 rd = norm(R + t * (u * k) + bb * (v * k)); return dot(rd, s.Ng) < 0 ? R : rd; };
           V3 alb = s.alb, rad = s.emi;
           if (m.metal) {
-            V3 F = s.alb + (v3(1) - s.alb) * fw; V3 L = secondary(c, s.P + s.Ng * .006f, gloss(s.rough), tm[i], f, cone + s.rough * .3f, s.rough * .6f); rad += F * L; if (vs[i] && rs.tfar[i] > 0) { V3 hv = norm(sn.d - D[i]); float nh = std::max(0.f, dot(s.N, hv)), a2 = std::max(.0025f, s.rough * s.rough * s.rough * s.rough), dn = nh * nh * (a2 - 1) + 1; rad += F * sunC * std::min(12.f, a2 / (PI * dn * dn) * .25f); }
+            V3 F = s.alb + (v3(1) - s.alb) * fw; V3 L = secondary(c, s.P + s.Ng * .006f, gloss(s.rough), tm[i], f, cone + s.rough * .3f, s.rough * .6f, .16f + s.rough * .35f); rad += F * L; if (vs[i] && rs.tfar[i] > 0) { V3 hv = norm(sn.d - D[i]); float nh = std::max(0.f, dot(s.N, hv)), a2 = std::max(.0025f, s.rough * s.rough * s.rough * s.rough), dn = nh * nh * (a2 - 1) + 1; rad += F * sunC * std::min(12.f, a2 / (PI * dn * dn) * .25f); }
             if (vp[i] && rp.tfar[i] > 0) rad += s.alb * wp[i] * (.7f / PI); alb = v3(0); rad += s.alb * (E + Ed) * (.10f / PI);
           } else if (m.f0 > 0) {
-            float F = (m.f0 + (std::max(1 - s.rough, m.f0) - m.f0) * fw) * s.spec; V3 L; if (m.refl) L = secondary(c, s.P + s.Ng * .006f, s.rough > .04f ? gloss(s.rough) : R, tm[i], f, cone + s.rough * .3f, s.rough * .5f); else L = (envRefl(en, R) + envKey(en, R, s.rough * 1.3f)) * (f.sky * so);
+            float F = (m.f0 + (std::max(1 - s.rough, m.f0) - m.f0) * fw) * s.spec; V3 L; if (m.refl) L = secondary(c, s.P + s.Ng * .006f, s.rough > .04f ? gloss(s.rough) : R, tm[i], f, cone + s.rough * .3f, s.rough * .5f, .02f + s.rough * .4f); else L = (envRefl(en, R) + envKey(en, R, s.rough * 1.3f)) * (f.sky * so);
             rad += L * F; if (vs[i] && rs.tfar[i] > 0) rad += sunC * spS[i]; alb = alb * (1 - F);
           }
           if (m.sheen > 0) alb = alb * (1 + m.sheen * om * om * om);
