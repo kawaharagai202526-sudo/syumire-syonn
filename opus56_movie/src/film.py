@@ -237,17 +237,18 @@ class Film:
         e = np.exp(-max(0, t0 - T_HOOP) * 3.2) if t0 > T_HOOP - .02 else 0; r.gain(S.sid['hoop'], (1, 1, 1), np.array([1.0, .62, .22]) * .9 * e)
         light.set_sun(r, S.T['gobo'], (.0045 * np.sin(t0 * .9) + .002 * np.sin(t0 * 2.3 + 1), .0035 * np.sin(t0 * 1.1 + 2))); r.proj((-46, -300, 150), (0, -6, 99), (0, 0, 1), 62 / 311, 112 / 311, np.array([1.0, 1.0, 1.0]) * 13., S.T['code'], .02 + (t0 - T_PROJ) * .012, .42)
         r.frame(inst, bl, s.curves(t0 + .25 / FPS), [launcher(S, t0 + .25 / FPS)] ); H = W * 16 // 9; sky, sun, pj, amb = s.lights(t0); aux = r.render(W, H, spp, cam(t0), cam(t1), sky, sun, pj, amb, seed=n, fix=fix); return r.develop(aux, exposure=.86, seed=n, bloom=.05 + .05 * (1 - sky), con=.20, sat=1.06, grain=.010, dn=2.4 if fix else 4.)
-TAG_P, TAG_L = np.array([34., -14.2, 131.0]), 10.5          # 値札をつるす所（レール）と、ひもの長さ
+TAG_P, TAG_L = np.array([30.5, -17.4, 127.35]), 8.3          # 値札をつるす所（レールから手前に出した掛け金具の先）と、ひもの長さ
 def build_tag(S):
     """値札（原点 = つるす所）"""
     M = S.M; w, h = 23.4, 28.6; top = -TAG_L + 1.6; sh = g.round_rect(w, h, 2.2).difference(Point(0, h / 2 - 1.9).buffer(.62)); O = (0, 0, top - h / 2); ms = [g.extrude(sh, .7, M['ivory'], M['ply'], bevel=.14, back=True, O=O)]
     def f(s, z, x, c, d=.4, fn='MPLUSRounded1c-800'): q = tx.shape(s, z, fn); b = q.bounds; ms.append(g.extrude(affinity.translate(q, -(b[0] + b[2]) / 2, x - .37 * z), d, M[c], bevel=.06, bs=2, O=(0, -.7, O[2])))      # 句読点の余白をのぞいて、見た目の中央に置く
     f('Opus 5.6', 4.3, 7.4, 'orange', fn='MPLUSRounded1c-900'); f('値段は、', 4.45, 1.4, 'ink'); f('そのまま。', 4.45, -4.2, 'ink'); f('入力$4・出力$20', 2.35, -9.0, 'ink', .3); f('100万トークンあたり', 1.95, -12.0, 'gray', .25)
     for sx in (-.22, .22): ms.append(g.tube(np.array([[sx, -.35 * 0, 0], [sx * 1.2, -.3, -TAG_L * .5], [sx * .3, -.35, top - 1.9 + .5]]), .10, M['string'], 8))
-    S.dyn['tag'] = S.r.mesh(g.merge(ms))
+    S.dyn['tag'] = S.r.mesh(g.merge(ms)); S.dyn['peg'] = S.r.mesh(g.merge([g.rod((.08, 4.95, -.38), (0, -.45, -.12), .17, M['brass'], 12), g.lathe((0, -.75, -.10), (0, -1, 0), [(.42 * np.sin(q), -.42 * np.cos(q)) for q in np.linspace(.02, np.pi - .02, 15)], M['brass'])]))
 def tag_objs(S, t, o):
     if t < T_DARK: return
-    x = t - T_ON + .1; a = np.radians(24 * np.exp(-max(x, 0) * .85) * np.cos(x * 2 * np.pi / 1.02)); b = np.radians(7 * np.exp(-max(x, 0) * .9) * np.sin(x * 2 * np.pi / .9 + .6) - 3); o.append((S.dyn['tag'], np.c_[rot('y', np.degrees(a)) @ rot('x', np.degrees(b)), TAG_P], (1, 1, 1), (0, 0, 0), -1))
+    x = t - T_ON + .1; e = np.exp(-abs(x) * .85); a = np.radians(9.2 * e * np.cos(x * 2 * np.pi / 1.02)); b = np.radians(3 * e * np.sin(x * 2 * np.pi / .9 + .6) - 3.2)      # 輪にも横の柱にも当たらない揺れ幅
+    o.append((S.dyn['peg'], np.c_[np.eye(3), TAG_P], (1, 1, 1), (0, 0, 0), -1)); o.append((S.dyn['tag'], np.c_[rot('y', np.degrees(a)) @ rot('x', np.degrees(b)), TAG_P], (1, 1, 1), (0, 0, 0), -1))
 
 if __name__ == '__main__':
     from PIL import Image
