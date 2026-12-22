@@ -73,7 +73,7 @@ def snap(v=1.): t = T(.12); return (bp(noise(.12), 1700, 5200) * np.exp(-t * 70)
 def shaker(v=1., d=.085): t = T(d); e = np.minimum(1, t / .012) * np.exp(-np.maximum(0, t - .012) * 62); return bp(noise(d), 5200, 13500) * e * .55 * v
 def tamb(v=1.): d = .32; t = T(d); return (hp(noise(d), 6800) * np.exp(-t * 26) * .4 + modes([(f, .10, .22) for f in (5230, 6410, 7380, 8120, 9370, 10650)], d)) * v
 def cymbal(v=1., d=3.2, lo=3200): t = T(d); y = hp(noise(d), lo) * (.6 * np.exp(-t * 2.4) + .8 * np.exp(-t * 22)) + modes([(f, .05, rng.uniform(.8, 2.4)) for f in rng.uniform(2600, 12500, 46)], d); return y * .55 * v
-def swell(d, v=1., lo=2600): n = int(d * SR); t = np.arange(n) / SR; return fade(hp(noise(d), lo)[:n] * (np.exp((t - d) * 4.2)) * .5 * v, .01, .006)
+def swell(d, v=1., lo=2300): n = int(d * SR); t = np.arange(n) / SR; x = hp(noise(d), lo); k = np.clip(t / d, 0, 1) ** 2; return fade((lp(x, 4600)[:n] * (1 - k) + lp(x, 8200)[:n] * k) * np.exp((t - d) * 4.2) * .68 * v, .01, .006)      # ふくらむ息。終わりほど明るく、耳にささる高さは出さない
 def snare(v=1.): d = .2; t = T(d); return (hp(noise(d), 1500) * np.exp(-t * 33) * .55 + modes([(188, .6, .10), (331, .35, .07)], d)) * .7 * v
 def block(f=1050, v=1.): return (modes([(f, 1, .07), (f * 2.42, .4, .035), (f * .52, .25, .05)], .12, .0003) + bp(noise(.12), 1500, 6000) * np.exp(-T(.12) * 700) * .3) * v
 

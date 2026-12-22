@@ -75,6 +75,10 @@ for n, x in L.items():                                     # 文字がはまる�
         elif small: (i % 2 == 0) and sfx.add(t, block(2300 + 260 * (i % 3), .5), .030, pan(x.x0 + i * x.size))
         elif n == 'ah': (i == 0) and (band.add(t - .02, pizz('D3', 1., 1.2), .16), band.add(t - .02, bar('D4', .8), .20)); (i == 1) and band.add(t + .02, block(700, 1.), .17, -.3)
         else: sfx.add(t, block(780 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12), .8), .075, pan(x.x0 + i * x.size))
+for x in L.values():                                      # 引っこんで、また出てくる文字
+    if x.hide and x.size > 3:
+        sfx.add(x.hide[0], felt(.6), .10, pan(x.x0))
+        for i in range(len(x.str)): sfx.add(x.hide[1] + i * x.dt + .10, block(780 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12), .8), .050, pan(x.x0 + i * x.size))
 q = T(.36); sfx.add(F.T_CM, bp(noise(.36), 1800, 7000) * (.5 + .5 * np.sign(np.sin(2 * np.pi * np.cumsum(38 + 90 * q) / SR))) * np.minimum(1, q / .02) * np.minimum(1, (.36 - q) / .03), .085, -.4); sfx.add(F.T_CM + .37, key(1.), .30, -.4)      # 巻き尺
 for i in range(2): sfx.add(F.T_CM + .52 + .11 * i, np.sin(2 * np.pi * 2093 * T(.06)) * np.sin(np.pi * T(.06) / .06) ** .5, .05, -.3)
 for t0, f0, f1, d_ in ((F.T_WHY + .05, 620, 1240, .5), (F.T_WHY + .35, 520, 930, .5)): q = T(d_); fr = f0 + (f1 - f0) * np.sin(np.pi * q / d_); sfx.add(t0, (np.sin(2 * np.pi * np.cumsum(fr) / SR) + .25 * np.sin(4 * np.pi * np.cumsum(fr) / SR)) * np.sin(np.pi * q / d_) ** .7, .045, -.15)
