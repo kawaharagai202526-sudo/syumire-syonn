@@ -241,7 +241,7 @@ class Film:
     def lights(s, t):
         off = ss(T_OFF, T_OFF + .10, t) * (1 - ss(T_ON, T_ON + .18, t)); pj = ss(T_PROJ, T_PROJ + .12, t) * (1 - ss(T_DARK - .02, T_DARK + .08, t)) * (1 - .62 * ss(T_PROJ + .5, T_PROJ + 1.1, t)); return 1 - off * .985, 1 - off, pj, off * .05
     def render(s, n, W, spp=0):
-        fix = plan(n)[1]; spp = spp or plan(n)[0]
+        fix = plan(n)[1]; cm, _, dof = quality(n); fine = not spp and dof >= 9; spp = spp or plan(n)[0]          # fine: 大きくぼけた所は、ざらつきが目立たなくなるまで光線を足す（カメラが速いときは甘めに）
         S, r = s.S, s.S.r; t0 = n / FPS; t1 = t0 + SHUT / FPS; a, b = s.objs(t0), s.objs(t1); inst = []
         if len(a) == len(b): inst = [(p[0], p[1], q[1] if p[0] == q[0] else p[1], p[2], p[3], p[4]) for p, q in zip(a, b)]
         else: inst = [(p[0], p[1], p[1], p[2], p[3], p[4]) for p in b]
@@ -255,7 +255,7 @@ class Film:
         for n_ in s.bars: e, w = glow.get((0, n_), 0), glow.get((1, n_), 0); base = np.array(srgb(LANE_COL[int(n_[3])][1])); r.gain(S.sid[n_], (1 + .5 * max(e, w),) * 3, base * .55 * e + (base * .9 + .40) * w)
         e = np.exp(-max(0, t0 - T_HOOP) * 3.2) if t0 > T_HOOP - .02 else 0; r.gain(S.sid['hoop'], (1, 1, 1), np.array([1.0, .62, .22]) * .9 * e)
         light.set_sun(r, S.T['gobo'], (.0045 * np.sin(t0 * .9) + .002 * np.sin(t0 * 2.3 + 1), .0035 * np.sin(t0 * 1.1 + 2))); r.proj((-46, -300, 150), (0, -6, 99), (0, 0, 1), 62 / 311, 112 / 311, np.array([1.0, 1.0, 1.0]) * 13., S.T['code'], .02 + (t0 - T_PROJ) * .012, .42)
-        r.frame(inst, bl, s.curves(t0 + .25 / FPS), [launcher(S, t0 + .25 / FPS)] ); H = W * 16 // 9; sky, sun, pj, amb = s.lights(t0); aux = r.render(W, H, spp, cam(t0), cam(t1), sky, sun, pj, amb, seed=n, fix=fix); return r.develop(aux, exposure=.86, seed=n, bloom=.05 + .05 * (1 - sky), con=.20, sat=1.06, grain=.010, dn=2.4 if fix else 4.)
+        r.frame(inst, bl, s.curves(t0 + .25 / FPS), [launcher(S, t0 + .25 / FPS)] ); H = W * 16 // 9; sky, sun, pj, amb = s.lights(t0); q = cam(t0), cam(t1), sky, sun, pj, amb; aux = r.render_fine(W, H, *q, seed=n, exposure=.86, tol=1.2 + .1 * cm) if fine else r.render(W, H, spp, *q, seed=n, fix=fix); return r.develop(aux, exposure=.86, seed=n, bloom=.05 + .05 * (1 - sky), con=.20, sat=1.06, grain=.010, dn=2.4 if fix else 4.)
 TAG_P, TAG_L = np.array([30.5, -17.4, 127.35]), 8.3          # 値札をつるす所（レールから手前に出した掛け金具の先）と、ひもの長さ
 def build_tag(S):
     """値札（原点 = つるす所）"""

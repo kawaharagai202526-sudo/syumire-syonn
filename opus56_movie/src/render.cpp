@@ -69,6 +69,7 @@ struct Ctx {
   Env env; Sun sun; Proj proj; vector<u8> bn; int bnN = 0;
   vector<Inst> inst; vector<Ball> balls; vector<float> cv; vector<u32> ci; vector<V3> cc, ce; vector<FrameMesh> fm; vector<int> fmGeo;
   int gBall = -1, gCurve = -1, gFM = -1; vector<GSeg> gs; vector<GBlk> gb;
+  const u8 *mask = nullptr;                  // 足し描きのとき、描く画素だけ1
 };
 static void par(Ctx *c, int n, int grain, std::function<void(int, int, int)> f) {
   std::atomic<int> nx(0); vector<std::thread> th;
@@ -384,12 +385,18 @@ void om_frame(Ctx *c, int ni, const int *im, const float *ix, const float *ic, i
 void om_fm_clear(Ctx *c) { c->fm.clear(); }
 void om_fm_add(Ctx *c, int nv, const float *V, const float *N, const float *T, int nf, const u32 *F, const u32 *M) { c->fm.emplace_back(); fill(c->fm.back().m, nv, V, N, T, nullptr, nf, F, M); }
 
+void om_mask(Ctx *c, const u8 *m) { c->mask = m; }
+// 足し描きの積み上げ。st = [回数, 明るさの和, その2乗の和, 1回目のやわらかい光3]
+void om_add(Ctx *c, const float *x, int W, int H, float *acc, float *st) {
+  par(c, H, 8, [&](int a, int b, int) { for (size_t i = (size_t)a * W; i < (size_t)b * W; i++) { if (c->mask && !c->mask[i]) continue; const float *q = x + 15 * i; float *o = acc + 15 * i, *s = st + 6 * i; if (s[0] == 0) for (int k = 0; k < 3; k++) s[3 + k] = q[3 + k];
+    float l = lum(V3{q[0] * s[3] + q[6], q[1] * s[4] + q[7], q[2] * s[5] + q[8]}); s[0] += 1; s[1] += l; s[2] += l * l; for (int k = 0; k < 15; k++) o[k] += q[k]; } });
+}
 // 本番の描画。aux = [質感3, やわらかい光3, その他3, 法線3, 距離, 距離のばらつき, ざらつきの大きさ]
 void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
   FrameP f; f.sky = fp[0]; f.sun = fp[1]; f.proj = fp[2]; f.w = ip[0]; f.h = ip[1]; f.spp = ip[2]; f.seed = ip[3]; const float *q = fp + 8; auto g = [&](int i) { return V3{q[i], q[i + 1], q[i + 2]}; };
   f.cp0 = g(0); f.cr0 = g(3); f.cu0 = g(6); f.cf0 = g(9); f.cp1 = g(12); f.cr1 = g(15); f.cu1 = g(18); f.cf1 = g(21); f.tanw0 = q[24]; f.tanw1 = q[25]; f.foc0 = q[26]; f.foc1 = q[27]; f.lens0 = q[28]; f.lens1 = q[29]; f.y0 = ip[4]; f.y1 = ip[5]; f.amb2 = fp[3];
   const bool fx = ip[6] != 0; const V3 darkAmb{.55f, .7f, 1.f}; const int W = f.w, H = f.h, NB = std::min(8, (f.spp + 15) / 16), nS = NB * 16; const float asp = (float)H / W; const int BN = c->bnN; const u8 *bn = c->bn.data(); const STab T = mkTab(nS), T2 = mkTab(48), T3 = mkTab(64);
-  const int nR = nS <= 16 ? 4 : nS <= 32 ? 2 : 1; const bool more = nS <= 32;      // ちらつきやすい所だけ標本を足す: 金属の映り込みは1画素64本、日ざしの影のふちは4倍
+  const int nR = c->mask ? 1 : nS <= 16 ? 4 : nS <= 32 ? 2 : 1; const bool more = nS <= 32 && !c->mask;      // ちらつきやすい所だけ標本を足す: 金属の映り込みは1画素64本、日ざしの影のふちは4倍
   RTCIntersectArguments ia; rtcInitIntersectArguments(&ia); ia.flags = RTC_RAY_QUERY_FLAG_COHERENT; RTCOccludedArguments oc; rtcInitOccludedArguments(&oc); oc.flags = RTC_RAY_QUERY_FLAG_COHERENT; RTCOccludedArguments oi; rtcInitOccludedArguments(&oi);
   const float cone = 2 * f.tanw0 / W; const bool hasSun = f.sun > 1e-4f, hasProj = f.proj > 1e-4f, hasSky = f.sky > 1e-4f; const Sun &sn = c->sun; const Env &en = c->env;
   struct CamT { V3 P, R, U, F; float tw, fo, le; }; vector<CamT> cam(nS);           // 露光中のカメラの動き（時刻は標本ごとに固定、画素ごとに順番だけ変える）
@@ -398,6 +405,7 @@ void om_render(Ctx *c, const float *fp, const int *ip, float *aux) {
   const int TS = 16; int tx = (W + TS - 1) / TS, ty = (f.y1 - f.y0 + TS - 1) / TS;
   par(c, tx * ty, 1, [&](int a, int b, int) { uint64_t tm_[8] = {0}; for (int ti = a; ti < b; ti++) { int X0 = ti % tx * TS, Y0 = f.y0 + ti / tx * TS;
     for (int y = Y0; y < std::min(f.y1, Y0 + TS); y++) for (int x = X0; x < std::min(W, X0 + TS); x++) {
+      if (c->mask && !c->mask[(size_t)y * W + x]) continue;
       uint64_t c0 = tsc(); float o1[12]; for (int k = 0; k < 12; k++) { int X = (x + (bh[k] & 0xffff)) % BN, Y = (y + (bh[k] >> 16)) % BN; o1[k] = (bn[(size_t)Y * BN + X] + .5f) / 256.f; }
       u32 ph = hash32(x * 1973 + y * 9277 + f.seed * 26699); const u32 mk = nS - 1; const bool p2 = (nS & mk) == 0; const u32 pf = fx ? 0x2d4c9f1bu : ph;      // fx: ぶれ・ぼけの標本の並びを全画素でそろえる（ふちがざらつかない）
       auto ix = [&](int i, int d) { u32 q = d == 4 || d == 0 ? pf : ph; return p2 ? (int)(((u32)i ^ (q >> (d * 5))) & mk) : (i + (int)((q >> (d * 5)) & 31)) % nS; };

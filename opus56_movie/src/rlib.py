@@ -1,5 +1,6 @@
 """render.cpp を Python から使うための薄い包み。"""
 import ctypes, os, subprocess, numpy as np
+from scipy.ndimage import uniform_filter
 HERE = os.path.dirname(os.path.abspath(__file__)); BUILD = os.environ.get('OM_BUILD', HERE + '/../build'); os.makedirs(BUILD, exist_ok=True)
 SO = BUILD + '/render.so'; SRC = [HERE + '/' + f for f in ('render.cpp', 'develop.h', 'ballskin.h')]
 if not os.path.exists(SO) or os.path.getmtime(SO) < max(os.path.getmtime(f) for f in SRC):
@@ -9,7 +10,7 @@ def fp(a): return np.ascontiguousarray(a, np.float32)
 def ptr(a): return a.ctypes.data_as(P)
 _l.om_new.restype = P; _l.om_new.argtypes = [I]
 for n, a in dict(om_tex=[P, I, I, P, ctypes.c_float, ctypes.c_float], om_mat=[P, P], om_mat_set=[P, I, P], om_mesh=[P, I, P, P, P, P, I, P, P, I], om_static=[P, I, I], om_gain=[P, I] + [ctypes.c_float] * 6, om_env=[P, P], om_sun=[P, P], om_proj=[P, P], om_blue=[P, I, P],
-                 om_lm_set=[P, P], om_lm_get=[P, P], om_bake=[P, I, I, I, P], om_probes=[P, I, P, I, P, I, P, I], om_probe_get=[P, P], om_probe_set=[P, I, P, I, P, I, P, P], om_frame=[P, I, P, P, P, I, P, I, P, I, P, P], om_fm_clear=[P], om_fm_add=[P, I, P, P, P, I, P, P], om_render=[P, P, P, P], om_skin=[I, P, P], om_develop=[P, P, I, I, P, P, P]).items(): getattr(_l, n).argtypes = a
+                 om_lm_set=[P, P], om_lm_get=[P, P], om_bake=[P, I, I, I, P], om_probes=[P, I, P, I, P, I, P, I], om_probe_get=[P, P], om_probe_set=[P, I, P, I, P, I, P, P], om_frame=[P, I, P, P, P, I, P, I, P, I, P, P], om_fm_clear=[P], om_fm_add=[P, I, P, P, P, I, P, P], om_render=[P, P, P, P], om_mask=[P, P], om_add=[P, P, I, I, P, P], om_skin=[I, P, P], om_develop=[P, P, I, I, P, P, P]).items(): getattr(_l, n).argtypes = a
 
 class Renderer:
     def __init__(self, threads=4): self.c = _l.om_new(threads); self.nm = 0; self.aux = None
@@ -47,6 +48,16 @@ class Renderer:
     def render(self, W, H, spp, cam0, cam1, sky=1., sun=1., proj=0., amb2=0., seed=0, y0=0, y1=None, fix=False):
         y1 = H if y1 is None else y1; q = [sky, sun, proj, amb2, 0, 0, 0, 0]; r = [c for cam in (cam0, cam1) for k in ('p', 'r', 'u', 'f') for c in cam[k]] + [cam0['tw'], cam1['tw'], cam0['foc'], cam1['foc'], cam0['lens'], cam1['lens']]
         aux = np.zeros((y1 - y0, W, 15), np.float32); a = fp(q + r); b = np.array([W, H, spp, seed, y0, y1, int(fix), 0], np.int32); _l.om_render(self.c, ptr(a), ptr(b), ptr(aux)); return aux
+    def render_fine(self, W, H, *a, seed=0, tol=1., most=128, exposure=1.):
+        """強くぼけた場面用。標本の並びを変えて重ね描きし、画面の明るさ(0..255)で tol より荒れている画素だけに、光線を倍々に足していく"""
+        acc, st, mask, n, add = np.zeros((H, W, 15), np.float32), np.zeros((H, W, 6), np.float32), np.ones((H, W), np.uint8), 0, 2; _l.om_mask(self.c, ptr(mask))
+        while True:
+            for _ in range(add): x = self.render(W, H, 32, *a, seed=seed + 100003 * n); _l.om_add(self.c, ptr(x), W, H, ptr(acc), ptr(st)); n += 1
+            k = st[..., 0]; m = st[..., 1] / k; v = uniform_filter(np.maximum(0, st[..., 2] / k - m * m) * k / (k - 1), 9); se = np.sqrt(v / k) * exposure * 112 * np.maximum(m * exposure, .002) ** (1 / 2.4 - 1)      # 112 * x ** (1 / 2.4 - 1) = 光の量が少し変わったとき、画面の明るさがどれだけ動くか
+            mask[:] = se > tol; self.fine_log = n, round(float(k.mean()), 2), round(float(mask.mean()), 4)
+            if n >= most or mask.mean() < 2e-4: break
+            add = n
+        _l.om_mask(self.c, None); acc /= k[..., None]; acc[..., 9:12] /= np.maximum(np.linalg.norm(acc[..., 9:12], axis=2, keepdims=True), 1e-6); acc[..., 14] /= k; return acc
     def develop(self, aux, exposure=1., bloom=.05, vig=.25, grain=.012, sat=1.05, con=.12, fade=(0, 0, 0), fadeA=0., seed=0, dn=1., tint=(1, 1, 1), lin=False):
         H, W = aux.shape[:2]; out = np.zeros((H, W, 3), np.uint8); p = fp([exposure, bloom, vig, grain, sat, con, *fade, fadeA, seed, dn, *tint]); l = np.zeros((H, W, 3), np.float32) if lin else None; _l.om_develop(self.c, ptr(aux), W, H, ptr(p), ptr(out), ptr(l) if lin else None); return (out, l) if lin else out
 

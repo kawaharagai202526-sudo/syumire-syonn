@@ -11,7 +11,7 @@
 | `src/design.py` `machine.py` | からくり装置の寸法と組み立て |
 | `src/tune.py` | 30枚の音板が譜面どおりに鳴るよう、寸法を物理計算から逆算する |
 | `src/runs.py` | 最初の失敗、121通りの試行、成功の1回を計算して保存する |
-| `src/render.cpp` `rlib.py` `light.py` | 光の計算と描画（光線と形の交差判定だけ Embree を使う） |
+| `src/render.cpp` `rlib.py` `light.py` | 光の計算と描画（光線と形の交差判定だけ Embree を使う）。大きくぼけた場面では、ざらついている画素にだけ光線を足していく |
 | `src/scene.py` `geom.py` `text.py` `textures.py` | 形・文字・木や真鍮の質感 |
 | `src/film.py` | 60秒の筋書き（時刻ごとの玉・文字・カメラ・明かり） |
 | `src/score.py` `synth.py` `audio.py` | 譜面、楽器と効果音の合成、ミックス |
@@ -28,7 +28,7 @@
 
 ```
 pip install numpy scipy numba shapely mapbox_earcut fonttools pillow soundfile
-bash make.sh        # 4コアのCPUで5時間ほど
+bash make.sh        # 4コアのCPUで7時間ほど
 ```
 
 途中で止めても、描き終えたコマの続きから再開します。
