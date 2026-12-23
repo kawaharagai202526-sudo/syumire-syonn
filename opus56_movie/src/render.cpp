@@ -193,7 +193,8 @@ static bool getSurf(const Ctx *c, V3 o, V3 d, float time, const HitR &h, float c
     for (int i = 0; i < 4; i++) { q[i] = b.qa[i] + (sg * b.qb[i] - b.qa[i]) * time; l += q[i] * q[i]; } l = 1 / std::sqrt(l); for (float &z : q) z *= l;
     V3 ld; qrotInv(q, s.N, ld); s.m = &c->mat[b.kind]; s.alb = b.tint * (s.m->flag == 1 ? ballSkin(ld, cone / b.r) : s.m->base); s.emi = b.emi; s.rough = s.m->rough; s.spec = 1; s.obj = 200000 + h.prim;
   } else if ((int)h.geom == c->gCurve) {
-    u32 k = h.prim; s.N = s.Ng; s.m = &c->mat[0]; s.alb = c->cc[k]; s.emi = c->ce[k]; s.rough = .5f; s.spec = 1; s.obj = 300000;
+    u32 k = h.prim; s.N = s.Ng; s.m = &c->mat[0]; s.alb = c->cc[k]; { float q = dot(norm(s.N), d); q *= q; s.emi = c->ce[k] * (1.35f * q * q); }      // 光る線は、中心が熱く、ふちへ向かって暗くなる
+    s.rough = .5f; s.spec = 1; s.obj = 300000;
   } else {
     int k = (int)h.geom - c->gFM; const Mesh &me = c->fm[k].m; meshSurf(c, me, h.prim, h.u, h.v, cone, s, -1); s.obj = 400000 + k;
   }

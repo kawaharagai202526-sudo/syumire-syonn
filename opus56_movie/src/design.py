@@ -117,7 +117,7 @@ def rail_for(theta_deg):
     """発射台の角度だけを変えたレール。85°まで作った曲線を、出口の角度が theta になる所で切る。"""
     if 'full' not in _cache: _cache['full'] = build_path(86.0)
     a, info = _cache['full']; j = int(info['s_jump0'] / .02); ang = np.degrees(np.arctan2(a[j:, 6], -a[j:, 4]))
-    n = j + int(np.argmax(ang >= theta_deg)) + 1
+    k = np.nonzero(ang >= theta_deg)[0]; n = j + (int(k[0]) if len(k) else len(ang) - 1) + 1          # 作った範囲より大きい角度なら、先端まで全部
     return a[:n].copy(), {**info, 's_end': a[n - 1, 0]}
 
 if __name__ == '__main__':

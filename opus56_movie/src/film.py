@@ -60,6 +60,9 @@ def launcher(S, t):
     n = JJ + int(np.argmax(FANG >= theta(t))) + 1; m = rail_wires(FULL, JJ - 60, n, S.M['brass'], 12, r=R_WIRE * 1.02); t_ = [tie(FULL, n - 6, S.M['brass'], drop=.75)[0]]
     for i in range(JJ + 120, n - 120, 200): t_.append(tie(FULL, i, S.M['brass'])[0])
     return g.merge(m + t_)
+def needle_at(q):
+    """目盛りの針。発射台の先の、玉に触れない所に留まり、目盛り板の q 度をまっすぐ指す。"""
+    i = JJ + int(np.argmax(FANG >= q)); tip = FULL[i, 1:4] - FULL[i, 10:13] * (REFF + .55); th = np.radians(q); d = np.array([-np.sin(th), 0, -np.cos(th)]); p = ARC_C + d * ((tip - ARC_C) @ d); return np.c_[rot('y', 180 + q) @ np.diag([1, .285, 1]), [p[0], -13.74, p[2]]]      # 奥行きを縮めて、レールと目盛り板の間に収める
 # ---- 121通りの軌跡 ----
 def arcs():
     out = []
@@ -102,7 +105,7 @@ def build_text(S):
     t('m1', '自分で測って、', -47.2, 163.6, 5.35, T_MEAS + .1, .05); t('why', '回転に、勢いを取られていた。', -47.0, 157.6, 2.75, T_WHY, .035, depth=.4)
     t('m2', '試して、', -47.2, 150.2, 6.2, T_TRY, .06); t('m3', '直す。', -47.2, 141.6, 6.2, T_FIX, .08)
     t('cm', f'{OFF:.1f}cm', (HOOP[0] * 2 + OFF) / 2 - 1.6, 113.0, 3.9, T_CM + .3, .05, mat='orange', align='c', y=-14.6, depth=.7, t1=T_BACK0 + .1, font='MPLUSRounded1c-900')
-    t('pl', '計算', -14.6, 135.0, 3.6, T_WHY + .25, .06, mat='gray', t1=T_BACK0 + .1); t('re', '実際', -14.2, 121.6, 3.6, T_WHY + .65, .06, mat='orange', t1=T_BACK0 + .1)
+    t('pl', '計算', -29.1, 131.0, 3.6, T_WHY + .25, .06, mat='gray', t1=T_BACK0 + .1); t('re', '実際', -23.4, 118.5, 3.6, T_WHY + .65, .06, mat='orange', t1=T_BACK0 + .1)
     for k in range(3):
         x, ls, dz = LAB[k]; z = LANES[k]['z0']; tt = F1 + 3 * k - .15; h = lambda q: HIDE[k] and (HIDE[k][0], HIDE[k][1] + q)
         for i, w in enumerate(ls): t(f'l{k}{i}', w, x, z - dz[i], 5.2, tt + .06 * len(ls[0]) * i, .05, hide=h(.125 * i))
@@ -146,6 +149,18 @@ def rx(a, p): c, s = np.cos(a), np.sin(a); return np.c_[np.array([[1, 0, 0], [0,
 T_HOOP = brentq(lambda t: simB(t) - float(B[np.nonzero((B[:, 0] > 2.6) & (B[:, 3] < HOOP[2]))[0][0], 0]), F1 - 2.2, F1 - .3)          # 2回目、輪をくぐる
 T_FLIP = [F1 + 2.75 + 3 * k for k in range(3)]             # 札が裏返りきって、新しい数字が見える
 PATH_T = (T_PROJ + 1.0, T_PROJ + 5.4)
+def pick_points(P, tol=.006, far=480):
+    """折れ線が曲線に見えるよう、曲がり具合に合わせて点を選ぶ（ずれが tol cm を超える手前まで進む）"""
+    I = [0]; n = len(P)
+    while I[-1] < n - 1:
+        i = I[-1]; lo, hi = i + 1, min(n - 1, i + far)
+        def ok(j): d = P[j] - P[i]; q = P[i:j + 1] - P[i]; l = d @ d; u = np.clip(q @ d / l, 0, 1) if l > 1e-12 else np.zeros(len(q)); return np.linalg.norm(q - u[:, None] * d, axis=1).max() <= tol
+        j, st = lo, 1
+        while j + st <= hi and ok(j + st): j += st; st *= 2
+        while st: j, st = (j + st, st) if j + st <= hi and ok(j + st) else (j, st // 2)
+        I.append(j)
+    return np.array(I)
+PATH_I = 1 + pick_points(B[1:, 1:4])          # 先頭の1つは空の記録なので飛ばす
 def path_s(t): x = np.clip((t - PATH_T[0]) / (PATH_T[1] - PATH_T[0]), 0, 1); return 15.45 * (x + .035 * np.sin(2 * np.pi * x) * 0)      # 光る道の先端（計算の時刻）
 def extra_hits(h):
     """玉がいなくても光る音板: 「！」の和音、光の道が通るとき、伴奏のメロディー"""
@@ -181,9 +196,9 @@ class Film:
         if t >= T_HOOK + .22 and t < T_ENTER + .35:                # 「？」のあとは点の右へ移り、玉を止める
             dn = ss(T_ENTER - .02, T_ENTER + .12, t); up = bump(np.clip((t - T_HOOK - .22) / .16, 0, 1)); o.append((D['caret'], np.c_[np.diag([1, 1, max(.02, up)]), [R_BALL + .60, -4.6, 140.3 - 9.5 * dn]], W1, Z, -1))
         for k in range(3):                                         # 数字の札。裏返った瞬間だけ明るくなる
-            x = t - T_FLIP[k]; e = min(1., x / .06) * np.exp(-x * 3.2) if x > 0 else 0.; o.append((D[f'plate{k}'], rx(hinge(k, t), (0, AX_Y, plate_z(k))), (1 + .5 * e,) * 3, tuple(np.array(srgb(LANE_COL[k][1])) * .75 * e), -1))
+            x = t - T_FLIP[k]; e = min(1., x / .06) * np.exp(-x * 3.2) if x > 0 else 0.; o.append((D[f'plate{k}'], rx(-hinge(k, t), (0, AX_Y, plate_z(k))), (1 + .5 * e,) * 3, tuple(np.array(srgb(LANE_COL[k][1])) * .75 * e), -1))
         o.append((D['bang'], np.c_[rot('y', -90 + np.degrees(hinge(3, t))), BANG_P], W1, Z, -1))
-        th = np.radians(theta(t)); rr = R_JUMP + REFF + .35; o.append((D['needle'], np.c_[rot('y', 180 + np.degrees(th)), [ARC_C[0] - rr * np.sin(th), -13.05, ARC_C[2] - rr * np.cos(th)]], W1, Z, -1))
+        o.append((D['needle'], needle_at(theta(t)), W1, Z, -1))
         for n, L in s.L.items(): e = (1.5, 1.45, 1.35) if n[0] in 'de' else Z; L.draw(t, o, emi=e)
         # 角度の表示（一回転の輪の中）
         if t > T_MEAS: q = theta(t); k = bump((t - T_MEAS - .1) / .3); (k > 0) and digits(S, o, f'{q:.0f}°', 7.6, 108.2, 5.6, 'ink', k=max(.05, k))
@@ -217,7 +232,7 @@ class Film:
                 if x < 0: continue
                 p = ARCS[k]; m = min(len(p), int(x * 240) + 1); ok = SWOK[k]; q = ss(T_FIX + .1 + .6 * (k / NS), T_FIX + .45 + .6 * (k / NS), t) if not ok else ss(T_FIX + 1.1, T_FIX + 1.5, t); line(p[:m][::3] if m < len(p) else np.vstack([p[::3], p[-1:]]), (.13 if ok else .055) * (1 - q), srgb(ORANGE) if ok else srgb('#8F877A'))
         if T_PROJ + 1.0 < t < T_ON:                       # 玉の通った道が光る
-            p = B[1:int(max(path_s(t), .02) * 960)][::14, 1:4]; line(p, .20, srgb(ORANGE), tuple(np.array([1.0, .36, .10]) * 5.5 * (1 - ss(T_DARK, T_DARK + .3, t))))
+            m = int(max(path_s(t), .02) * 960); line(B[np.r_[PATH_I[PATH_I < m - 1], m - 1], 1:4], .26, srgb(ORANGE), tuple(np.array([1.0, .36, .10]) * 5.5 * (1 - ss(T_DARK, T_DARK + .3, t))))
         return (np.concatenate(P), np.concatenate(I), np.concatenate(C)) if P else None
     def lights(s, t):
         off = ss(T_OFF, T_OFF + .10, t) * (1 - ss(T_ON, T_ON + .18, t)); pj = ss(T_PROJ, T_PROJ + .12, t) * (1 - ss(T_DARK - .02, T_DARK + .08, t)) * (1 - .62 * ss(T_PROJ + .5, T_PROJ + 1.1, t)); return 1 - off * .985, 1 - off, pj, off * .05
