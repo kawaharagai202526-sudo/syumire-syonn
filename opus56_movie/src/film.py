@@ -46,7 +46,10 @@ def ball(t):
                 if x < d: z = v * x - .5 * 981 * x * x; break
                 x -= d; v *= .30
         return START + np.array([0, y, z]), Q0A
-    p, q = at(B, simB(t)) if is_B(t) else at(A, simA(t)); return p[1:4], quatmul(q, Q0B if is_B(t) else Q0A)
+    p, q = at(B, simB(t)) if is_B(t) else at(A, simA(t)); return p[1:4], quatmul(q, q_mix(Q0A, Q0B, ss(T_BACK0 + .1, T_BACK1 - .1, t)))      # 「5.6」の向きは、巻き戻しの間に2回目のものへ移す
+def q_mix(a, b, u):
+    if u <= 0 or u >= 1: return b if u >= 1 else a
+    d = float(a @ b); b = b if d >= 0 else -b; w = np.arccos(min(1., abs(d))); return a if w < 1e-6 else (a * np.sin((1 - u) * w) + b * np.sin(u * w)) / np.sin(w)
 def hinge(k, t): return float(at(B, simB(t))[0][18 + k]) if is_B(t) else 0.
 # ---- 発射台の角度 ----
 SW, SWA = RUN['sw'], RUN['swang']; NS = len(SWA); T_K = T_S0 + (T_S1 - T_S0) * np.arange(NS) / (NS - 1); SWOK = RUN['swok'] & ~RUN['swhit']; IEX = np.array([int(np.argmax(s[:, 8] < 0)) for s in SW])
@@ -193,8 +196,9 @@ class Film:
             x = np.clip((t - T_HOOK) / .16, 0, 1); k = 1 + .9 * (1 - x) ** 1.2; y = -34 * (1 - x ** 1.6); c = np.array([0, 0, 157]); M = np.c_[np.eye(3) * k, c - c * k + np.array([0, y, 0])]; o.append((D['hook'], M, W1, Z, -1))
         x1 = s.L['p2'].x1 + 1.5
         if t < T_HOOK + .10 and (t < .12 or t > .36): o.append((D['caret'], np.c_[np.eye(3), [x1, -.9, 178.6]], W1, Z, -1))      # 質問の末尾の文字カーソル
-        if t >= T_HOOK + .22 and t < T_ENTER + .35:                # 「？」のあとは点の右へ移り、玉を止める
-            dn = ss(T_ENTER - .02, T_ENTER + .12, t); up = bump(np.clip((t - T_HOOK - .22) / .16, 0, 1)); o.append((D['caret'], np.c_[np.diag([1, 1, max(.02, up)]), [R_BALL + .60, -4.6, 140.3 - 9.5 * dn]], W1, Z, -1))
+        for u0, u1 in ((T_HOOK + .22, T_ENTER), (T_BACK1 + .06, T_FIX)):          # 「？」のあとは点の右へ移り、玉を止める。2回目も同じ
+            if not u0 <= t < u1 + .35: continue
+            dn = ss(u1 - .02, u1 + .12, t); up = bump(np.clip((t - u0) / .16, 0, 1)); o.append((D['caret'], np.c_[np.diag([1, 1, max(.02, up)]), [R_BALL + .60, -4.6, 140.3 - 9.5 * dn]], W1, Z, -1))
         for k in range(3):                                         # 数字の札。裏返った瞬間だけ明るくなる
             x = t - T_FLIP[k]; e = min(1., x / .06) * np.exp(-x * 3.2) if x > 0 else 0.; o.append((D[f'plate{k}'], rx(-hinge(k, t), (0, AX_Y, plate_z(k))), (1 + .5 * e,) * 3, tuple(np.array(srgb(LANE_COL[k][1])) * .75 * e), -1))
         o.append((D['bang'], np.c_[rot('y', -90 + np.degrees(hinge(3, t))), BANG_P], W1, Z, -1))
