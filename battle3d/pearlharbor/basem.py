@@ -117,5 +117,5 @@ def arizwreck(): # 水の下に残る船体。甲板は水面の下2〜3m
     [M.box((r.uniform(24, 62), 6.8 + r.uniform(-.5, 1.6), r.uniform(-11, 11)), (r.uniform(4, 12), .4, r.uniform(2, 6)), tuple(np.array((112, 88, 62))*r.uniform(.6, 1.2)), 'cloth', yaw=r.uniform(0, 3), roll=r.uniform(-.7, .7), pitch=r.uniform(-.4, .4)) for _ in range(34)]; return M
 def salvage(n=21, L=112., R=14.2, H=11.5): # 横倒しの船を起こす21組の支柱（船体の上に立てる）。z=0 が船体の頂き、綱は +z 側（陸）へ
     M = Mesh(); c = (120, 98, 72)
-    for i in range(n): x = (i/(n-1) - .5)*L; [M.cyl((x + s*1.6, -1.5, dz), (x, H, 1.5), .32, .26, c, 'wood', 6) for s in (-1, 1) for dz in (-5, 5)]; M.box((x, H, 1.5), (3.2, .5, 1.0), c, 'wood'); rng_lines(M, (x, H, 1.5), (x*1.04, -6.5, 150), .10, (60, 58, 56)); rng_lines(M, (x, H, 1.5), (x, -1, -13.5), .10, (60, 58, 56)); M.box((x*1.04, -6.6, 153), (3, 2.2, 5), (112, 108, 96), 'paintS')
+    for i in range(n): x = (i/(n-1) - .5)*L; [M.cyl((x + s*1.6, -1.5, dz), (x, H, 1.5), .32, .26, c, 'wood', 6) for s in (-1, 1) for dz in (-5, 5)]; M.box((x, H, 1.5), (3.2, .5, 1.0), c, 'wood'); rng_lines(M, (x, H, 1.5), (x*1.04, -11.0, 150), .10, (60, 58, 56)); rng_lines(M, (x, H, 1.5), (x, -1, -13.5), .10, (60, 58, 56)); M.box((x*1.04, -11.4, 153), (3, 2.6, 5), (112, 108, 96), 'paintS')
     return M

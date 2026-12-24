@@ -5,7 +5,7 @@ LAT, LON = 21.3640, -157.9600; E = ENU(LAT, LON); OUT = '/home/user/work/world_p
 # x0, z0, x1, z1, 標高の間隔, 色の間隔（m）。0=群島 1=オアフ周辺 2=オアフ島 3=真珠湾 4=ホイラー飛行場
 PT = {0: (-480000, -480000, 480000, 480000, 600, 600), 1: (-76800, -62400, 62400, 62400, 100, 50), 2: (-35200, -41600, 34400, 13600, 20, 10), 3: (-5120, -3520, 5440, 6080, 5, 2.5), 4: (-9600, -14560, -6400, -11360, 5, 2.5)}
 HOLE = {0: [1], 1: [2], 2: [3, 4], 3: [], 4: []}
-DEEP = np.array([.0045, .0165, .0430], np.float32); REEF = np.array([.050, .185, .200], np.float32); HARB = np.array([.020, .048, .046], np.float32); MUD = np.array([.060, .078, .052], np.float32)
+DEEP = np.array([.0045, .0165, .0430], np.float32); REEF = np.array([.050, .185, .200], np.float32); HARB = np.array([.024, .060, .062], np.float32); MUD = np.array([.060, .078, .052], np.float32)
 def coords(p, d, dt=np.float64): x0, z0, x1, z1, *_ = PT[p]; return np.meshgrid(np.arange(x0, x1 + d/2, d, dtype=dt), np.arange(z0, z1 + d/2, d, dtype=dt))
 def lum(c): return c @ np.array([.2126, .7152, .0722], np.float32)
 def chunks(f, X, Z, n=400): return np.concatenate([f(X[i:i+n], Z[i:i+n]) for i in range(0, X.shape[0], n)])
@@ -67,7 +67,7 @@ def fine(P, i, step=460, m=140):
     x0, z0, x1, z1, d, da = PT[i]; q = round(d / da); nx, nz = round((x1 - x0) / d) + 1, round((z1 - z0) / d) + 1; D = Dem(); la, lo = E.inv(np.array([[x0, x1], [x0, x1]]), np.array([[z0, z0], [z1, z1]])); mos = Mosaic('s2', 14, lo.min() - .01, lo.max() + .01, la.min() - .01, la.max() + .01); H = np.zeros((nz, nx), np.float32); W = H.copy(); C = np.lib.format.open_memmap(f'{TMP}/base{i}.npy', 'w+', np.float16, ((nz - 1) * q + 1, (nx - 1) * q + 1, 3)); F = np.lib.format.open_memmap(f'{TMP}/foam{i}.npy', 'w+', np.float16, C.shape[:2])
     for a in range(0, nz, step):
         b = min(nz, a + step); r0, r1 = max(0, a - m), min(nz, b + m); h, w, c, s = part(i, r0, r1, D, mos); H[a:b] = h[a-r0:b-r0]; W[a:b] = w[a-r0:b-r0]; A, B = a * q, min(b * q, C.shape[0]); C[A:B] = c[A - r0*q:B - r0*q]; F[A:B] = s[A - r0*q:B - r0*q]; print('  ', i, a, b, flush=True); del h, w, c, s
-    del mos; import base; base.paint(i, C, F); X, Z = coords(i, d, np.float32); h = np.where(W > .5, 0., np.maximum(H, .9)); h, W = base.shape(i, h, W, X, Z); h = nd.gaussian_filter(h, .5); h = np.where(W > .5, 0., np.maximum(h, .6)); h = edge(i, 1 if i == 2 else 2, h, d, X, Z, 24).astype(np.float32); finish(P, i, h, W, C, F)
+    del mos; import base; X, Z = coords(i, d, np.float32); h = np.where(W > .5, 0., np.maximum(H, .9)); h = nd.gaussian_filter(h, .5); h = np.where(W > .5, 0., np.maximum(h, .6)); W0 = W; h, W = base.shape(i, h, W, X, Z); base.paint(i, C, F, W, (W < .5) & (W0 > .5)); h = edge(i, 1 if i == 2 else 2, h, d, X, Z, 24).astype(np.float32); finish(P, i, h, W, C, F)
 def finish(P, i, h, w, C, F):
     """色を少しずつ詰めて書き出す（メモリを使いすぎないように）"""
     x0, z0, x1, z1, d, da = PT[i]; X, Z = coords(i, d, np.float32); y = (h + np.sqrt(6371000.**2 - X.astype(np.float64)**2 - Z.astype(np.float64)**2) - 6371000.).astype(np.float32); del X, Z; H = sum([[PT[j][k] for k in range(4)] for j in HOLE[i]], []) or [0, 0, 0, 0]; P.put(f'patch{i}.h', y); P.put(f'patch{i}.meta', np.array([x0, z0, d, x0, z0, da, *H], np.float32)); P.put(f'patch{i}.alb', np.concatenate([enc_alb(np.asarray(C[k:k+400], np.float32), np.asarray(F[k:k+400], np.float32)) for k in range(0, C.shape[0], 400)])); P.put(f'patch{i}.nao', nao(y, d, w.astype(np.float32))); np.save(f'{TMP}/h{i}.npy', h); np.save(f'{TMP}/w{i}.npy', w)

@@ -29,7 +29,7 @@ def layers(i):
     if i == 4:
         L += [(LAWN, [[wh(-520, -330), wh(640, -330), wh(700, -20), wh(-520, -20)]], 14, .35), (GRASS, [[wh(-430, 60), wh(900, 60), wh(1250, 420), wh(900, 780), wh(-250, 760)]], 26, .35), (CONC, [[wh(-440, -34), wh(500, -34), wh(500, 118), wh(-440, 118)]], 2, .13), ((.150, .142, .076), [[wh(-300, 230), wh(1000, 250), wh(1020, 330), wh(-280, 320)]], 40, .3), (ASPH, ln([wh(-560, -75), wh(720, -75)], 11) + ln([wh(-480, -190), wh(620, -190)], 9) + ln([wh(-480, -300), wh(620, -300)], 9) + sum([ln([wh(u, -75), wh(u, -310)], 8) for u in (-440, -220, 0, 220, 440)], []), 1.5, .2)]
     return L
-def paint(i, C, F):
+def paint(i, C, F, W, new): # W: 1=水面。new: 桟橋など、新しく陸にした所
     x0, z0, x1, z1, d, da = PT[i]; t0 = time.time(); s = 2
     for col, polys, soft, nz in layers(i):
         q = np.concatenate([np.array(p) for p in polys]); m = soft * 3 + 12; a0 = max(0, int((q[:, 0].min() - m - x0) / da)); a1 = min(C.shape[1], int((q[:, 0].max() + m - x0) / da) + 2); b0 = max(0, int((q[:, 1].min() - m - z0) / da)); b1 = min(C.shape[0], int((q[:, 1].max() + m - z0) / da) + 2)
@@ -37,7 +37,7 @@ def paint(i, C, F):
         im = Image.new('L', ((a1 - a0) * s, (b1 - b0) * s)); g = ImageDraw.Draw(im); [g.polygon([(((px - x0) / da + .5 - a0) * s, ((pz - z0) / da + .5 - b0) * s) for px, pz in p], fill=255) for p in polys]; k = np.asarray(im.resize((a1 - a0, b1 - b0), Image.BOX), np.float32) / 255; X, Z = np.meshgrid(x0 + np.arange(a0, a1) * da, z0 + np.arange(b0, b1) * da)
         if soft > da: k = blur(k, soft / da * .6)
         if soft > 6: k = np.clip((k - .5) * 2.4 + .5 + (wn(X, Z, 60, 41, 4) - .5) * 1.2 * (k > .02) * (k < .98), 0, 1)
-        n = wn(X, Z, 46, 43, 5) * .6 + wn(X, Z, 9, 44, 3) * .4; c = np.array(col, np.float32) * (1 + nz * 2 * (n - .5))[..., None]; w = np.load(f'{TMP}/w{i}.npy') if False else None; old = np.asarray(C[b0:b1, a0:a1], np.float32); C[b0:b1, a0:a1] = old * (1 - k[..., None]) + c * k[..., None]
+        n = wn(X, Z, 46, 43, 5) * .6 + wn(X, Z, 9, 44, 3) * .4; c = np.array(col, np.float32) * (1 + nz * 2 * (n - .5))[..., None]; k = k * np.clip((.62 - bilinear(W, (X - x0) / d, (Z - z0) / d)) * 4, 0, 1); old = np.asarray(C[b0:b1, a0:a1], np.float32); C[b0:b1, a0:a1] = old * (1 - k[..., None]) + c * k[..., None]
     print('  paint', i, round(time.time() - t0, 1), 's', flush=True)
 def shape(i, h, W, X, Z):
     """塗った所のうち水面は水の色のまま。桟橋は陸に、ドックは掘りこむ"""

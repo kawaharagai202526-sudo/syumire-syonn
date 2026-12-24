@@ -111,10 +111,38 @@ def run(kind, sid, out, seed=0):
             if f == 0: S_k, S_j, S_i = np.meshgrid(np.arange(nz, dtype=F), np.arange(ny, dtype=F), np.arange(nx, dtype=F), indexing='ij')
             fr.append(E8(np.clip(a, 0, 1.4)*fade + foam, None))
         vs = 1/ny; org = (-nx/2*vs, 0, -nz/2*vs)
+    elif kind == 'column': # 大きな水柱（魚雷・大型爆弾）。高さ 125 m の箱の中で、しぶきの粒を空気抵抗つきで飛ばす
+        from scipy.ndimage import gaussian_filter as gf
+        nx, ny, nz = 112, 208, 112; H = 125.; vs = H/ny; N = 84; FPS = 9.; G = 9.8; sub = 4; dt = 1/FPS/sub; q = np.random.default_rng(seed + 5); W = lambda n, a, b: q.uniform(a, b, n).astype(F)
+        nA, nC, nD = 1150000, 520000, 380000; gn = q.normal(size=(64, 48)); gn = gf(gn, (1.3, 1.6), mode='wrap'); gn = (gn - gn.min())/np.ptp(gn); lump = lambda a, b: gn[(np.floor(a/(2*np.pi)*64).astype(int)) % 64, np.clip((b*48).astype(int), 0, 47)]
+        # A: 筋になって上がるしぶき。中心ほど高く、外ほど開く
+        ns = 420; su = np.sqrt(q.uniform(0, 1, ns)); sz = q.uniform(0, 6.283, ns); hi = q.uniform(0, 1, ns); ss = 49*(1 - .50*su**1.4)*(.50 + .50*hi**.8); st_ = np.radians(2.3 + 20*su**2.2*(.55 + .9*q.uniform(0, 1, ns)) + q.normal(size=ns)*1.7); wt_ = q.gamma(1.5, .66, ns); pr = (.35 + su)*wt_; f = q.choice(ns, nA, p=pr/pr.sum()); kA = W(nA, 0, 1); jx, jy = q.normal(size=(2, nA))*np.radians(.55 + 1.5*su[f]); sA = ss[f]*(.14 + .86*kA**.55); tA = sz[f] + jx/np.maximum(np.sin(np.abs(st_[f])) + .06, .06)*.9; aA = st_[f] + jy; uA = su[f]
+        # C: 細かい霧（すぐに勢いを失って漂う）
+        tC = W(nC, 0, 6.283); uC = np.sqrt(W(nC, 0, 1)); kC = W(nC, 0, 1); sC = 46*(.2 + .8*kC)*(.55 + .6*lump(tC + 1, uC*.7))*(1 - .35*uC); aC = np.radians(np.abs(q.normal(size=nC))*6 + 9*uC**2)
+        th = np.concatenate([tA, tC]); sp = np.concatenate([sA, sC]); an = np.concatenate([aA, aC]); r0 = (.3 + .7*np.concatenate([uA, uC]))*4.8; n = len(th); cl = np.concatenate([np.where(q.random(nA) < .6, 0, 1), np.full(nC, 2)]); vt = np.where(cl == 0, 66., np.where(cl == 1, 40., 14.))*q.uniform(.85, 1.15, n); k = (G/vt**2).astype(F)
+        X = np.stack([np.cos(th)*r0, np.zeros(n), np.sin(th)*r0]).astype(F); V = np.stack([sp*np.sin(an)*np.cos(th), sp*np.cos(an), sp*np.sin(an)*np.sin(th)]).astype(F); tl = (q.uniform(0, .36, n)*(1.2 - sp/50) + (cl == 2)*q.uniform(0, .5, n)).astype(F); w = np.where(cl == 0, 1., np.where(cl == 1, .8, .42)).astype(F)
+        # D: 落ちた水が水面をはって広がる白い霧
+        tD = W(nD, 0, 6.283); bD = q.uniform(.2, 6.2, nD)**1.0; rD = q.uniform(3, 11, nD); vD = q.uniform(5, 15, nD)*(.7 + .6*lump(tD, np.full(nD, .5))); hD = q.gamma(1.6, 1.5, nD); alive = np.ones(n, bool); wind = np.array([.0, 0, 0], F)
+        bins = (nz, ny, nx); cx, cz = nx/2, nz/2
+        def grid(P, wt): i = np.floor(P[0]/vs + cx).astype(int); j = np.floor(P[1]/vs + 1.0).astype(int); m = np.floor(P[2]/vs + cz).astype(int); ok = (i > 1) & (i < nx-2) & (j >= 0) & (j < ny-2) & (m > 1) & (m < nz-2); return np.bincount((m[ok]*ny + j[ok])*nx + i[ok], weights=wt[ok], minlength=nx*ny*nz).reshape(bins).astype(F)
+        for f_ in range(N):
+            T = f_/FPS; on = alive & (T >= tl); hv = on & (cl < 2); mi = on & (cl == 2); age = np.clip(T, 0, 9); a = gf(grid(X[:, hv], w[hv]), .50 + .07*age); b = gf(grid(X[:, mi], w[mi]), .8 + .34*age); aD = np.maximum(T - bD, 0); o = T > bD; R = rD + vD*1.5*(1 - np.exp(-aD/1.5)); yD = hD*(1 - np.exp(-aD/.7))*(.35 + .65*np.exp(-aD/3)); wD = np.exp(-aD/2.6)*.62; d = gf(grid(np.stack([np.cos(tD[o])*R[o], yD[o], np.sin(tD[o])*R[o]]), wD[o]), (1.3 + .15*age, .9, 1.3 + .15*age)) if o.any() else 0
+            fr.append(((a*.055 + b*.060 + d*.060), None)) # 生の濃さ
+            for _ in range(sub):
+                g = alive & (T >= tl); s_ = np.sqrt((V[:, g]**2).sum(0)); V[:, g] -= V[:, g]*(k[g]*s_*dt); V[1, g] -= G*dt; X[:, g] += V[:, g]*dt; T += dt
+            alive &= ~((X[1] < -1) & (V[1] < 0))
+        pk = float(np.percentile(np.concatenate([a[a > .02] for a, _ in fr[8:30:4]]), 95)); print('peak', round(pk, 3)); fr = [((np.sqrt(np.clip(a/pk, 0, 1))*255 + .5).astype(np.uint8), None) for a, _ in fr]; org = (-nx/2*vs/H, -1.0*vs/H, -nz/2*vs/H); vs = 1/ny
+    elif kind == 'flak': # 空中でさく裂した砲弾の黒い煙: でこぼこの玉がふくらみ、ゆっくりちぎれて消える
+        from scipy.ndimage import gaussian_filter as gf, map_coordinates as mc
+        n = 72; nx = ny = nz = n; N = 36; q = np.random.default_rng(seed + 9); def_ = lambda sg: (lambda a: (a - a.mean())/a.std())(gf(q.normal(size=(n, n, n)).astype(F), sg, mode='wrap')); n1, n2, n3 = def_(7.), def_(3.6), def_(1.8); wx, wy, wz = def_(8.), def_(8.), def_(8.)
+        Z, Y, X = np.meshgrid(*[np.arange(n, dtype=F) - n/2 + .5]*3, indexing='ij')
+        for f in range(N):
+            t = f/N; R = 26*(1 - np.exp(-(f + 1.2)/4.2))*(.80 + .20*t); w = 2.0 + 9*t; g = [Z + wz*w + n/2, Y + wy*w + n/2, X + wx*w + n/2]; k = R/26; s1, s2, s3 = [mc(a, [(c - n/2)/max(k, .35) + n/2 for c in g], order=1, mode='wrap') for a in (n1, n2, n3)]; r = np.sqrt((X/1.10)**2 + (Y/.92)**2 + Z**2); e = R*(1 + .20*s1 + .13*np.abs(s2) - .10 + .05*s3) - r; d = np.clip(e/(1.6 + 7*t), 0, 1)*(1 + .3*s2*t); hole = np.clip((s2*.55 + s3*.35 + s1*.3) + 2.2 - 3.3*t**1.2, 0, 1); d = d*np.where(t > .25, hole, 1)*(1 - .75*t); fr.append(E8(gf(np.clip(d, 0, 1), .5), None))
+        vs = 1/n; org = (-.5, -.5, -.5)
     D = np.stack([a for a, _ in fr]); P = PackW(out); P.put(f'sim{sid}.den', D); P.put(f'sim{sid}.meta', np.array([vs, *org], F))
     if fr[0][1] is not None: P.put(f'sim{sid}.tem', np.stack([b for _, b in fr]))
     P.close(); print(kind, sid, D.shape, 'mean', round(float(D.mean()), 2), 'max', D.max(), round(time.time() - t0, 1), 's', flush=True)
-IDS = {'plume': 0, 'oil': 1, 'drift': 2, 'bomb': 3, 'blast': 4, 'puff': 5, 'splash': 6}
+IDS = {'plume': 0, 'oil': 1, 'drift': 2, 'bomb': 3, 'blast': 4, 'puff': 5, 'splash': 6, 'column': 7, 'flak': 8}
 if __name__ == '__main__':
     out = sys.argv[1]
     for k in sys.argv[2:]: run(k, IDS[k], f'{out}/{k}', 11 + IDS[k])
