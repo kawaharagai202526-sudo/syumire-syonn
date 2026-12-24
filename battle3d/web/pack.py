@@ -1,0 +1,66 @@
+"""ブラウザ版（3D版）のデータを作る。使い方: pack.py <世界のフォルダ> <出力フォルダ> [heights tex inst models smoke]
+数値は「となりとの差」にしてから縮め（.bin = deflate）、絵は WebP にする。読み方は web/data.js"""
+import numpy as np, json, sys, os, zlib, time
+from PIL import Image
+W, O = sys.argv[1], sys.argv[2]; what = sys.argv[3:] or ['heights', 'tex', 'inst', 'models']; os.makedirs(O, exist_ok=True); MF = f'{O}/pack.json'; M = json.load(open(MF)) if os.path.exists(MF) else {}
+INFO = {l.split()[0]: l.split() for l in open(W + '/manifest.txt')}; DT = {'f32': np.float32, 'u32': np.uint32, 'u8': np.uint8, 'i32': np.int32}
+def arr(n): q = INFO[n]; return np.memmap(f'{W}/{q[2]}', DT[q[1]], 'r', shape=tuple(int(v) for v in q[4:4+int(q[3])]))
+def put(n, b): open(f'{O}/{n}.bin', 'wb').write(zlib.compress(b, 9)); return os.path.getsize(f'{O}/{n}.bin')
+NP = sum(1 for k in INFO if k.endswith('.h') and k.startswith('patch')); Q = {0: (2, 4.), 1: (3, 1.), 2: (3, .25), 3: (3, .05)}
+def box(a, s): # s×s の平均（端はそのまま）
+    nz, nx = a.shape; p = np.pad(np.asarray(a, np.float32), s//2, 'edge'); o = np.zeros(((nz-1)//s+1, (nx-1)//s+1), np.float32); n = s//2*2+1
+    for j in range(n):
+        for i in range(n): o += p[j:j+nz, i:i+nx][::s, ::s]
+    return o / (n*n)
+def heights():
+    M['patch'] = []
+    for i in range(NP):
+        h = arr(f'patch{i}.h'); m = [float(v) for v in arr(f'patch{i}.meta')]; s, q = Q[i]; a = box(h, s) if s > 1 else np.asarray(h); lo = float(a.min()); u = np.round((a - lo)/q).astype(np.int32); r = u.copy(); r[:, 1:] -= u[:, :-1]; r[1:] -= u[:-1]; r[1:, 1:] += u[:-1, :-1]; z = np.where(r >= 0, r*2, -r*2-1).astype(np.uint32); assert z.max() < 65536
+        n = put(f'h{i}', (z & 255).astype(np.uint8).tobytes() + (z >> 8).astype(np.uint8).tobytes()); M['patch'].append({'x0': m[0], 'z0': m[1], 'dx': m[2]*s, 'nx': a.shape[1], 'nz': a.shape[0], 'lo': lo, 'q': q, 'full': [m[0], m[1], m[0]+(h.shape[1]-1)*m[2], m[1]+(h.shape[0]-1)*m[2]], 'hole': m[6:10]}); print('heights', i, a.shape, n)
+def rgba(a): a = np.asarray(a); return a.view(np.uint8).reshape(*a.shape, 4)
+def webp(n, im, q, **k): im.save(f'{O}/{n}.webp', 'WEBP', quality=q, method=6, **k); return os.path.getsize(f'{O}/{n}.webp')
+def tiles(L): # 白黒の絵を縦に並べる
+    w, h = L[0].size; t = Image.new('L', (w, h*len(L))); [t.paste(x, (0, h*k)) for k, x in enumerate(L)]; return t
+def tex():
+    S = {0: 1536, 1: 2048, 2: 3072, 3: 4096}; qa = {0: 84, 1: 84, 2: 80, 3: 86}; M['tex'] = {}
+    for i in range(NP):
+        a = rgba(arr(f'patch{i}.alb')); w = min(S[i], a.shape[1]); hh = round(w*a.shape[0]/a.shape[1]); im = Image.fromarray(a[..., :3]).resize((w, hh), Image.LANCZOS); M['tex'][f'alb{i}'] = [w, hh]; print('alb', i, w, hh, webp(f'alb{i}', im, qa[i]), flush=True)
+        n = rgba(arr(f'patch{i}.nao')); w2 = min({0: 1281, 1: 2048, 2: 2560, 3: 2048}[i], n.shape[1]); h2 = round(w2*n.shape[0]/n.shape[1]); T = [Image.fromarray(np.ascontiguousarray(n[..., 3])).resize((w2, h2), Image.LANCZOS)]; M['tex'][f'w{i}'] = [w2, h2]; print('water', i, w2, h2, webp(f'w{i}', T[0], 78), flush=True)
+        if i >= 2: w3 = 2048; h3 = round(w3*n.shape[0]/n.shape[1]); M['tex'][f'n{i}'] = [w3, h3]; print('nrm', i, webp(f'n{i}', tiles([Image.fromarray(np.ascontiguousarray(n[..., c] if c == 2 else np.clip((n[..., c].astype(np.float32)-128)*2+128, 0, 255).astype(np.uint8))).resize((w3, h3), Image.LANCZOS) for c in (0, 1, 2)]), 80), flush=True)
+        if f'patch{i}.albB' in INFO: a = rgba(arr(f'patch{i}.albB')); w = 4096; hh = round(w*a.shape[0]/a.shape[1]); M['tex'][f'alb{i}B'] = [w, hh]; print('albB', i, webp(f'alb{i}B', Image.fromarray(a[..., :3]).resize((w, hh), Image.LANCZOS), 84), flush=True)
+        for k in range(4):
+            if f'patch{i}.aux{k}' in INFO: a = rgba(arr(f'patch{i}.aux{k}')); w = 2048; hh = round(w*a.shape[0]/a.shape[1]); M['tex'][f'aux{i}_{k}'] = [w, hh]; print('aux', i, k, webp(f'aux{i}_{k}', tiles([Image.fromarray(np.ascontiguousarray(a[..., c])).resize((w, hh), Image.LANCZOS) for c in range(4)]), 78), flush=True)
+def names(): N = json.load(open(W + '/models.json')); return N if isinstance(N, list) else [k for k, _ in sorted(N.items(), key=lambda q: q[1]['id'])]
+def inst(cell=400.):
+    N = names(); LV = [(arr(f'patch{i}.h'), arr(f'patch{i}.meta')) for i in reversed(range(NP))]; M['sets'] = {}; r = np.random.default_rng(3)
+    def G(x, z):
+        o = np.full(len(x), np.nan)
+        for h, m in LV:
+            u, v = (x-m[0])/m[2], (z-m[1])/m[2]; ok = np.isnan(o) & (u >= 0) & (v >= 0) & (u < h.shape[1]-1) & (v < h.shape[0]-1); i, j = u[ok].astype(int), v[ok].astype(int); a, b = u[ok]-i, v[ok]-j; o[ok] = (h[j, i]*(1-a)+h[j, i+1]*a)*(1-b)+(h[j+1, i]*(1-a)+h[j+1, i+1]*a)*b
+        return o - (x*x+z*z)/12742000
+    for s in [k[4:] for k in INFO if k.startswith('set.')]:
+        A = np.asarray(arr('set.' + s)); fen = np.array([n.startswith('fence') for n in N])[A[:, 7].astype(int)]; A = A[~fen | (r.random(len(A)) < .5)]; md = A[:, 7].astype(np.uint8); cx, cz = np.floor(A[:, 0]/cell).astype(int), np.floor(A[:, 2]/cell).astype(int); x0, z0 = int(cx.min()), int(cz.min()); nx = int(cx.max())-x0+1; ci = (cz-z0)*nx+(cx-x0); od = np.lexsort((A[:, 0], md, ci)); A, md, ci, cx, cz = A[od], md[od], ci[od], cx[od], cz[od]; n = len(A)
+        qx, qz = np.clip((A[:, 0]-cx*cell)/cell*4096, 0, 4095).astype(int), np.clip((A[:, 2]-cz*cell)/cell*4096, 0, 4095).astype(int); dy = np.clip(np.round((A[:, 1]-G(A[:, 0].astype(float), A[:, 2].astype(float)))/.05)+80, 0, 255).astype(np.uint8); tc = A[:, 8].copy().view(np.uint32); sc = np.clip(np.round((A[:, 4:7]-.5)/1.2*31), 0, 31).astype(int); sv = sc[:, 0] | sc[:, 1] << 5 | sc[:, 2] << 10; tv = (tc & 255) >> 3 | ((tc >> 8 & 255) >> 2) << 5 | ((tc >> 16 & 255) >> 3) << 11; q8 = lambda a: (np.round(a/(2*np.pi)*256).astype(int) & 255).astype(np.uint8)
+        pl = [md, (qx & 255).astype(np.uint8), (qz & 255).astype(np.uint8), (qx >> 8 | (qz >> 8) << 4).astype(np.uint8), q8(A[:, 3]), (sv & 255).astype(np.uint8), (sv >> 8).astype(np.uint8), (tv & 255).astype(np.uint8), (tv >> 8).astype(np.uint8), np.clip(np.round(A[:, 12]*15), 0, 15).astype(np.uint8), dy, q8(A[:, 13]), q8(A[:, 14])]; uc, uk = np.unique(ci, return_counts=True)
+        M['sets'][s] = {'n': n, 'cell': cell, 'x0': x0, 'z0': z0, 'nx': nx, 'ci': uc.tolist(), 'ck': uk.tolist()}; print('set', s, n, 'cells', len(uc), 'bytes', put('set' + s, b''.join(p.tobytes() for p in pl)), [round(len(zlib.compress(p.tobytes(), 6))/1e3) for p in pl], flush=True)
+def models():
+    import fast_simplification as fs; from scipy.spatial import cKDTree
+    N = names(); pos, nrm, col, idx, tri, mat = [np.asarray(arr('mdl.' + k)) for k in ('pos', 'nrm', 'col', 'idx', 'tri', 'mat')]; M['mat'] = mat.tolist(); M['models'] = {}; VP, VN, VC, IX = [], [], [], []; vo = io = 0
+    rank = lambda n: 0 if n.startswith(('apt', 'ruin', 'hall', 'hallr', 'univ', 'stat', 'elev', 'mill', 'pavl', 'rub')) else 1
+    def oct_(n): p = (n & 65535)*(2/65535)-1, (n >> 16)*(2/65535)-1; x, y = p; z = 1-np.abs(x)-np.abs(y); ox, oy = x.copy(), y.copy(); s = z < 0; x[s] = (1-np.abs(oy[s]))*np.where(ox[s] >= 0, 1, -1); y[s] = (1-np.abs(ox[s]))*np.where(oy[s] >= 0, 1, -1); v = np.stack([x, y, z], 1); return v/np.linalg.norm(v, axis=1, keepdims=True)
+    def enc(v): v = v/np.maximum(np.abs(v).sum(1, keepdims=True), 1e-9); x, y = v[:, 0].copy(), v[:, 1].copy(); s = v[:, 2] < 0; x2 = np.where(s, (1-np.abs(y))*np.where(x >= 0, 1, -1), x); y2 = np.where(s, (1-np.abs(x))*np.where(y >= 0, 1, -1), y); return np.round(np.stack([x2, y2], 1)*127).astype(np.int8)
+    nv = oct_(nrm.astype(np.int64)); cv = rgba(col)
+    for mi, name in enumerate(N):
+        t = idx[tri[mi]:tri[mi+1]]; P = pos[t[:, :3]]; Nn = nv[t[:, :3]]; C = cv[t[:, :3]].astype(np.float32); mt = t[:, 3]; lo, hi = pos[t[:, :3].ravel()].min(0), pos[t[:, :3].ravel()].max(0); sz = np.maximum(hi-lo, 1e-3); L = []; nt = len(t); fn = np.cross(P[:, 1]-P[:, 0], P[:, 2]-P[:, 0]); ar = np.linalg.norm(fn, axis=1); fn /= np.maximum(ar, 1e-9)[:, None]
+        def simp(target):
+            k = np.round((P.reshape(-1, 3)-lo)/sz*20000).astype(np.int64); _, fi, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); vv = P.reshape(-1, 3)[fi].astype(np.float32); f = inv.reshape(-1, 3); f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; v2, f2 = fs.simplify(vv, f.astype(np.int32), target_reduction=float(np.clip(1-target/len(f), .01, .995)), agg=4); Q = v2[f2]; g = np.cross(Q[:, 1]-Q[:, 0], Q[:, 2]-Q[:, 0]); a = np.linalg.norm(g, axis=1); ok = a > 1e-6; Q, g = Q[ok], g[ok]/a[ok][:, None]; d = float(sz.max())
+            kd = cKDTree(np.concatenate([P.mean(1), fn*d*.25], 1)); _, w = kd.query(np.concatenate([Q.mean(1), g*d*.25], 1), k=min(5, nt)); w = w.reshape(len(Q), -1); aw = ar[w]+1e-9; cc = (C.mean(1)[w]*aw[..., None]).sum(1)/aw.sum(1, keepdims=True); return Q, np.repeat(g[:, None], 3, 1), np.repeat(cc[:, None], 3, 1), mt[w[:, 0]]
+        big = rank(name) == 0; full = (P, Nn, C, mt); t0 = 1500 if big else 700; lv = [full if nt <= t0 else simp(t0)]; t1 = 150 if big else 90; lv.append(lv[0] if nt <= 160 else simp(t1))
+        for Pq, Nq, Cq, mq in lv:
+            q = np.round((Pq.reshape(-1, 3)-lo)/sz*65535).astype(np.uint16); e = enc(Nq.reshape(-1, 3)); c = np.clip(np.round(Cq.reshape(-1, 4)), 0, 255).astype(np.uint8); mm = np.repeat(mq, 3).astype(np.uint8); K = np.concatenate([q.astype(np.int32), e.astype(np.int32), c.astype(np.int32), mm[:, None]], 1); _, fi, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); o = np.argsort(fi); rk = np.empty_like(o); rk[o] = np.arange(len(o)); ix = rk[inv.ravel()]; fi = fi[o]; assert len(fi) < 65536
+            VP.append(q[fi]); VN.append(np.concatenate([e[fi].view(np.uint8), mm[fi][:, None]], 1)); VC.append(c[fi]); IX.append(ix.astype(np.uint16)); L.append([vo, len(fi), io, len(ix)]); vo += len(fi); io += len(ix)
+        up = fn[:, 1] > .55; wc = lambda s: [round(float(v), 1) for v in ((C.mean(1)[s]*ar[s][:, None]).sum(0)/max(ar[s].sum(), 1e-9))] if s.any() else [90, 80, 70, 255]
+        M['models'][name] = {'id': mi, 'lo': [round(float(v), 3) for v in lo], 'sz': [round(float(v), 3) for v in sz], 'lod': L, 'wall': wc(~up), 'roof': wc(up)}
+    VP, VN, VC, IX = [np.concatenate(a) for a in (VP, VN, VC, IX)]; M['mdl'] = {'nv': int(vo), 'ni': int(io)}; b = VP.T.astype('<u2'); print('models', len(N), 'verts', vo, 'tris', io//3, 'bytes', put('mdl', (b & 255).astype(np.uint8).tobytes()+(b >> 8).astype(np.uint8).tobytes()+VN.T.tobytes()+VC.T.tobytes()+(IX & 255).astype(np.uint8).tobytes()+(IX >> 8).astype(np.uint8).tobytes()), flush=True)
+t0 = time.time()
+for w in what: globals()[w](); json.dump(M, open(MF, 'w'), separators=(',', ':')); print(w, round(time.time()-t0, 1), 's', flush=True)

@@ -1,11 +1,15 @@
 """スターリングラードの地形: 実測の標高と衛星画像から、ダム湖・運河・現代の市街を取り除いて1942年に近づける。"""
-import sys, os, time; sys.path.insert(0, os.path.dirname(__file__) + '/../tools')
+import sys, os, time, json; sys.path.insert(0, os.path.dirname(__file__) + '/../tools')
 from geo import *; from bake import *
 E = ENU(48.7423, 44.5371); OUT = '/home/user/work/world_st'; TMP = '/home/user/work/data/st'; os.makedirs(TMP, exist_ok=True)
 # x0, z0, x1, z1, 標高の間隔, 色の間隔（m）。内側の範囲は外側の格子8個分の線に合わせてある
 PT = [(-1536000, -1536000, 1536000, 1536000, 2400, 1200), (-268800, -230400, 192000, 211200, 150, 100), (-140400, -105600, 30000, 75600, 50, 25), (-14000, -14400, 12400, 15200, 8, 4)]
 # ダム湖ができる前の川筋（右岸沿いと仮定した推定）。km
 DON_OLD = [(-74.3, 3), (-74.6, 7), (-78, 12), (-84, 20), (-90, 25.5), (-97, 30.5), (-104, 36), (-108.5, 42), (-112, 51), (-119, 57), (-123.5, 66), (-125, 78), (-127, 90), (-137, 97), (-150, 100.5), (-161, 104), (-171, 112), (-180, 121), (-186, 124)]
+def meander(P, n=14): # 折れ線をなめらかにし、川らしい蛇行をつける
+    P = np.array(P, float); Q = np.vstack([2*P[0]-P[1], P, 2*P[-1]-P[-2]]); t = np.arange(n)/n; o = [.5*((2*Q[i])+(Q[i+1]-Q[i-1])*u+(2*Q[i-1]-5*Q[i]+4*Q[i+1]-Q[i+2])*u*u+(3*Q[i]-Q[i-1]-3*Q[i+1]+Q[i+2])*u**3) for i in range(1, len(Q)-2) for u in t]+[P[-1]]; o = np.array(o); d = np.gradient(o, axis=0); L = np.hypot(*d.T); s = np.r_[0, np.cumsum(np.hypot(*np.diff(o, axis=0).T))]; nrm = np.c_[-d[:, 1], d[:, 0]]/L[:, None]; k = 2*np.pi; off = 1.35*np.sin(k*s/10.5+1.4*np.sin(k*s/33)) + .75*np.sin(k*s/4.7+1.1*np.sin(k*s/17)+1) + .5*np.sin(k*s/19); return o + nrm*(off*np.clip(s/4, 0, 1)*np.clip((s[-1]-s)/4, 0, 1))[:, None]
+_up = np.array(json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/don.json')))[::-1] # 上流側は don.py が実測から拾った川筋。下流の推定の線へ、向きをそろえてなめらかにつなぐ
+_e = _up[-1]; _d = _up[-1] - _up[-12]; _d /= np.hypot(*_d); DON_OLD = np.vstack([_up[:-1], meander([tuple(_e), tuple(_e + _d * 1.6 + np.array([-.1, 1.0]))] + DON_OLD[2:])])
 def coords(p, d): x0, z0, x1, z1, *_ = PT[p]; return np.meshgrid(np.arange(x0, x1 + d/2, d, dtype=np.float64), np.arange(z0, z1 + d/2, d, dtype=np.float64))
 def lum(c): return c @ np.array([.2126, .7152, .0722], np.float32)
 def chunks(f, X, Z, n=400): return np.concatenate([f(X[i:i+n], Z[i:i+n]) for i in range(0, X.shape[0], n)])
@@ -13,11 +17,14 @@ def geo_s(m): return lambda X, Z: m.sample(*E.inv(X, Z)[::-1])
 def drop(X, Z): return np.sqrt(np.maximum(6371000.**2 - X*X - Z*Z, 0)) - 6371000.
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def water_of(px): return (px[..., 2] > px[..., 1] * 1.0) & (px[..., 2] > px[..., 0] * 1.18) & (px.sum(-1) < 330)
+def linedist(P, X, Z, d): # 折れ線までの距離。線を格子に打ってから距離変換する（近くだけ正しければよい）
+    q = np.concatenate([a + (b - a) * np.linspace(0, 1, max(2, int(np.hypot(*(b - a)) / (d * .4))))[:, None] for a, b in zip(P[:-1], P[1:])]); i = np.round((q[:, 0] - X[0, 0]) / d).astype(int); j = np.round((q[:, 1] - Z[0, 0]) / d).astype(int); k = (i >= 0) & (j >= 0) & (i < X.shape[1]) & (j < X.shape[0]); m = np.ones(X.shape, bool); m[j[k], i[k]] = False
+    return nd.distance_transform_edt(m).astype(np.float32) * d if k.any() else np.full(X.shape, 1e9, np.float32)
 def river_mask(X, Z, px, d, minpx):
     """1942年の水面と、湖底だった土地（谷）の両方を返す"""
     w = water_of(nd.gaussian_filter(px, (.8, .8, 0))); lab, n = nd.label(w); sz = np.bincount(lab.ravel()); w = (sz >= minpx)[lab] & (lab > 0); x = X / 1000; z = Z / 1000
     lakeD = w & (x < -74) & (z > 9) & (x > -215) & (z < 160) & (x + z * -.0 < -76); lakeD &= ~((x < -183) & (z > 100)); canal = w & (x > -77) & (x < -5) & (z > 3) & (z < 60); lakeV = w & (z < -9.3) & (x > 3) & (x > (-z - 9) * .30 - 4)
-    grow = lambda m, r: nd.binary_dilation(m, iterations=max(1, int(r / d))); w &= ~(grow(lakeD, 400) | canal | grow(lakeV, 400)); dd, _ = polydist(np.array(DON_OLD) * 1000, X.astype(np.float32), Z.astype(np.float32)); wob = 1 + .3 * np.sin(z * 1.1) ; w |= dd < 185 * wob
+    grow = lambda m, r: nd.binary_dilation(m, iterations=max(1, int(r / d))); w &= ~(grow(lakeD, 400) | canal | grow(lakeV, 400)); dd = linedist(DON_OLD * 1000, X, Z, d); wob = 1 + .3 * np.sin(z * 1.1) ; w |= dd < (np.where(z < 7, 215, 200) if d > 60 else 135) * wob
     if lakeV.any(): # ヴォルガ: 右岸（西岸）に沿って幅1.2km前後
         big = nd.binary_closing(lakeV, iterations=3); dl = nd.distance_transform_edt(~(~big & (X < np.where(big.any(1), np.where(big, X, 1e9).min(1), 1e9)[:, None] + 1))) * d; w |= big & (dl > 40) & (dl < 1180 + 260 * np.sin(z * .35) + 150 * np.sin(z * .9))
     return w, (lakeD | canal | lakeV | grow(lakeD, 300) | grow(canal, 200) | grow(lakeV, 200)) & ~w, dd

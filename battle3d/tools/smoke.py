@@ -75,15 +75,16 @@ def run(kind, sid, out, seed=0):
     def noise(S, sc, th): # なめらかな乱れ
         a = r.random(4) * 100; return np.sin(S.i/sc + a[0] + 2.1*np.sin(S.k/sc*.8 + th)) * np.sin(S.k/sc*1.1 + a[1] + 1.7*np.sin(S.i/sc*.9 - th*1.3)) * np.sin(S.j/sc*.9 + a[2] - th*2)
     if kind in ('plume', 'oil', 'drift'):
-        nx, ny, nz = {'plume': (128, 240, 128), 'oil': (144, 240, 144), 'drift': (256, 112, 112)}[kind]; S = Sim(nx, ny, nz); GH = (1 + {'plume': 2.6, 'oil': 1.8, 'drift': 1.2}[kind]*(S.j/ny)); TH = np.exp(-np.maximum(0, S.j/ny - .05)*7); R = {'plume': 8.5, 'oil': 15., 'drift': 7.}[kind]; cx = nx/2 if kind != 'drift' else 24; cz = nz/2; q = np.hypot(S.i - cx, S.k - cz); src = np.clip((R - q)/2.5, 0, 1) * (S.j < 5); wx = {'plume': 0., 'oil': 0., 'drift': 1.15}[kind]; ph = r.random((9, 3)) * 7; pre, N, sub = {'plume': (500, 150, 2), 'oil': (440, 150, 2), 'drift': (330, 150, 2)}[kind]; dt = 1.; b = {'plume': .055, 'oil': .062, 'drift': .030}[kind]
-        if wx: S.u += wx * (1 - .75*np.exp(-np.arange(ny, dtype=F)/14))[None, :, None]
+        nx, ny, nz = {'plume': (184, 216, 112), 'oil': (216, 232, 136), 'drift': (256, 112, 112)}[kind]; S = Sim(nx, ny, nz); GH = (1 + {'plume': 2.6, 'oil': 1.8, 'drift': 1.2}[kind]*(S.j/ny)); TH = np.exp(-np.maximum(0, S.j/ny - .05)*7); R = {'plume': 8., 'oil': 14., 'drift': 7.}[kind]; cx = {'plume': 34, 'oil': 46, 'drift': 24}[kind]; cz = nz/2; q = np.hypot(S.i - cx, S.k - cz); src = np.clip((R - q)/2.5, 0, 1) * (S.j < 5); wx = {'plume': .62, 'oil': .80, 'drift': 1.15}[kind]; WP = (wx * (1 - .75*np.exp(-np.arange(ny, dtype=F)/{'plume': 40, 'oil': 44, 'drift': 14}[kind])))[None, :, None]; ph = r.random((9, 3)) * 7; pre, N, sub = {'plume': (380, 150, 2), 'oil': (400, 150, 2), 'drift': (330, 150, 2)}[kind]; dt = 1.; b = {'plume': .055, 'oil': .062, 'drift': .030}[kind]
+        if wx: S.u += WP
         for it in range(pre + N*sub):
             m = 0
             for p in ph: m = m + np.exp(-((S.i[:, :6] - cx - R*.8*np.sin(p[0] + it*.031*(1+p[1]*.2)))**2 + (S.k[:, :6] - cz - R*.8*np.cos(p[2] + it*.027*(1+p[0]*.2)))**2) / (R*.42)**2) * (.6 + .5*np.sin(it*.11*(1+p[1]*.3) + p[2]*3))
             k = src[:, :6] * np.clip(m*1.1 + .12, 0, 1.25); S.d[:, :6] = np.maximum(S.d[:, :6], k); S.t[:, :6] = np.maximum(S.t[:, :6], k*1.05); S.v[:, 1:6] += (.10 * k[:, :5])
-            S.step(dt, b, .004, {'plume': .34, 'oil': .38, 'drift': .26}[kind], .0085 if kind != 'drift' else .012, .0005 if kind != 'drift' else .0012)
-            if wx: S.u += (wx * (1 - .75*np.exp(-np.arange(ny, dtype=F)/14))[None, :, None] - S.u) * .012
+            S.step(dt, b, .004, {'plume': .34, 'oil': .38, 'drift': .26}[kind], {'plume': .0036, 'oil': .0032, 'drift': .012}[kind], .0005 if kind != 'drift' else .0012)
+            if wx: S.u += (WP - S.u) * {'plume': .006, 'oil': .006, 'drift': .012}[kind]
             S.edges(6)
+            if it % 100 == 0: print(kind, it, round(time.time() - t0), 's', flush=True)
             if it >= pre and (it - pre) % sub == 0: fr.append(E8(S.d*GH, S.t*TH))
         vs = 1/ny if kind != 'drift' else 1/ny; org = (-cx*vs, 0, -cz*vs)
     elif kind in ('bomb', 'blast', 'puff'):

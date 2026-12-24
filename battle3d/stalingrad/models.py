@@ -125,33 +125,109 @@ def tree(seed, h=9, bare=False):
     M = Mesh(); r = np.random.default_rng(seed); M.cyl((0, 0, 0), (0, h*.45, 0), .22, .12, (74, 62, 50), 'wood', 6)
     if bare:
         for _ in range(13): a = r.uniform(0, 6.28); y = h*r.uniform(.3, .55); L = h*r.uniform(.25, .5); M.cyl((0, y, 0), (math.cos(a)*L*.5, y+L*.85, math.sin(a)*L*.5), .08, .02, (70, 60, 50), 'wood', 4, False)
-    else:
-        for k in range(6): a = k*2.4; q = r.uniform(.6, 1.1); M.sph((math.cos(a)*h*.15*q, h*(.45+.09*k), math.sin(a)*h*.15*q), h*r.uniform(.17, .24), tuple(np.array([74, 86, 48])*r.uniform(.8, 1.15)), 'tree', 8, 6, (1, .85, 1), .38, seed*9+k)
+    else: # 葉のかたまりを、小さな葉の板で表す
+        for k in range(6): a = k*1.05+r.uniform(-.3, .3); y = h*r.uniform(.30, .48); L = h*r.uniform(.22, .34); M.cyl((0, y, 0), (math.cos(a)*L*.7, y+L*.9, math.sin(a)*L*.7), .075, .02, (74, 62, 50), 'wood', 4, False)
+        cc = [(math.cos(k*2.4)*h*.15*q, h*(.44+.085*k), math.sin(k*2.4)*h*.15*q, h*r.uniform(.15, .21)) for k in range(6) for q in [r.uniform(.6, 1.15)]]; V, F, C = [], [], []
+        for k in range(430):
+            x, y, z, R = cc[k % 6]; d = r.normal(size=3); d /= np.linalg.norm(d); p = np.array([x, y, z]) + d*R*(.55+.45*r.random()**.4)*[1, .85, 1]; a = np.cross(d, r.normal(size=3)); a /= np.linalg.norm(a); b = np.cross(d, a)*.75 + d*r.uniform(-.5, .5); q = r.uniform(.30, .56)*h/9; i = len(V); V += [p-a*q*.6-b*q, p+a*q*.6-b*q*.8, p+a*q*.45+b*q, p-a*q*.5+b*q*.8]; F += [[i, i+1, i+2], [i, i+2, i+3]]; c = np.array([82, 94, 50])*r.uniform(.70, 1.28)*[r.uniform(.9, 1.12), 1, r.uniform(.85, 1.1)]; C += [c, c]
+        M.add(V, F, np.clip(np.array(C), 0, 255), 'leaf')
     return M
-def bush(seed): M = Mesh(); r = np.random.default_rng(seed); [M.sph((r.uniform(-2, 2), .6, r.uniform(-2, 2)), r.uniform(.9, 1.6), tuple(np.array([80, 88, 52])*r.uniform(.8, 1.15)), 'tree', 7, 5, (1, .7, 1), .4, seed*7+k) for k in range(4)]; return M
+def bush(seed):
+    M = Mesh(); r = np.random.default_rng(seed); V, F, C = [], [], []
+    for k in range(150): o = [(-1.2, .2), (.8, -.9), (.9, 1.0)][k % 3]; d = r.normal(size=3); d[1] = abs(d[1]); d /= np.linalg.norm(d); p = np.array([o[0], .15, o[1]]) + d*r.uniform(.7, 1.45)*[1, .95, 1]; a = np.cross(d, r.normal(size=3)); a /= np.linalg.norm(a); b = np.cross(d, a)*.8; q = r.uniform(.22, .42); i = len(V); V += [p-a*q*.6-b*q, p+a*q*.6-b*q*.8, p+a*q*.45+b*q, p-a*q*.5+b*q*.8]; F += [[i, i+1, i+2], [i, i+2, i+3]]; c = np.array([86, 94, 54])*r.uniform(.72, 1.25); C += [c, c]
+    M.add(V, F, np.clip(np.array(C), 0, 255), 'leaf'); return M
+def grass(seed, R=.95, n=95, straw=False): # 草むら。1本は先へ細る2段の帯
+    M = Mesh(); r = np.random.default_rng(700+seed); V, F, C = [], [], []; pal = np.array([(176, 158, 104), (160, 146, 96), (142, 136, 86), (120, 122, 74), (186, 168, 118)] if not straw else [(186, 162, 116), (168, 146, 104), (150, 130, 94)], float); n = n if not straw else 46
+    cl = r.normal(0, R*.5, (7, 2))
+    for k in range(n):
+        c = cl[k % 7] + r.normal(0, .17, 2) if k % 3 else r.uniform(-R, R, 2); a = r.uniform(0, 6.28); h = r.uniform(.20, .56)*(1.25 if straw else 1); w = r.uniform(.011, .020); ln = r.uniform(.05, .45)*h; b = a + r.uniform(-.6, .6); d = np.array([math.cos(a)*w, 0, math.sin(a)*w]); l = np.array([math.sin(b), 0, -math.cos(b)]); o = np.array([c[0], -.05, c[1]]); m = o + l*ln*.35 + [0, h*.58, 0]; t = o + l*ln + [0, h, 0]; i = len(V); V += [o-d, o+d, m+d*.8, m-d*.8, t]; F += [[i, i+1, i+2], [i, i+2, i+3], [i+3, i+2, i+4]]; q = pal[r.integers(len(pal))]*r.uniform(.82, 1.15); C += [q*.62, q*.70, q*1.02]
+    M.add(V, F, np.clip(np.array(C), 0, 255), 'grass'); return M
 # ---- 車両（+x が前） ----
 def tracks(M, l, w, h, tw, c, wheels=6):
     for s in (-1, 1):
         z = s*(w/2-tw/2); pts = [(-l*.44, 0), (l*.40, 0), (l*.5, h*.42), (l*.47, h*.86), (-l*.46, h*.92), (-l*.5, h*.45)]; a = np.array([[x, y, z-tw/2] for x, y in pts]); b = np.array([[x, y, z+tw/2] for x, y in pts]); M.loft([b, a], (58, 54, 50), 'steel', True, 0)
         for k in range(wheels): x = -l*.40+k*l*.78/(wheels-1); M.cyl((x, h*.36, z-s*.02), (x, h*.36, z+s*(tw/2+.05)), h*.33, h*.33, c, 'paintS', 12)
+def track2(M, zc, tw, ends, wheels, wr, wy, col, rollers=(), link=.15, top=.0, tone=(66, 60, 54)): # 履帯: 輪郭にそって板を並べる
+    (xf, yf, rf), (xr, yr, rr) = ends; x0, x1 = min(wheels), max(wheels); P = []
+    for a in np.linspace(-1.9, 1.45, 9): P.append((xf+math.cos(a)*(rf+.03), yf+math.sin(a)*(rf+.03)))
+    yt = max([y+r for _, y, r in rollers] or [yf+rf]); n = 9
+    for i in range(1, n): u = i/n; P.append((lerp_(P[8][0], xr, u), lerp_(P[8][1], yr+rr+.03, u) - top*math.sin(u*math.pi)))
+    for a in np.linspace(1.65, 5.0, 9): P.append((xr+math.cos(a)*(rr+.03), yr+math.sin(a)*(rr+.03)))
+    P += [(x0-.05, .035), (x1+.05, .035)]; P = np.array(P); Q = np.roll(P, -1, 0); L = np.linalg.norm(Q-P, axis=1); T = L.sum(); N = int(T/link); acc = np.r_[0, np.cumsum(L)]
+    for k in range(N):
+        d = (k+.5)*T/N; i = min(np.searchsorted(acc, d)-1, len(P)-1); u = (d-acc[i])/L[i]; p = P[i]+(Q[i]-P[i])*u; t = (Q[i]-P[i])/L[i]; M.box((p[0], p[1], zc), (link*.86, .055, tw), tuple(np.array(tone)*(1 if k % 2 else .86)), 'steel', pitch=math.atan2(t[1], t[0]))
+    s = 1 if zc > 0 else -1
+    for x in wheels: M.cyl((x, wy, zc-tw*.30), (x, wy, zc+tw*.40*1), wr, wr, (46, 44, 42), 'dark', 16); M.cyl((x, wy, zc+s*tw*.30), (x, wy, zc+s*tw*.47), wr*.80, wr*.70, col, 'armor', 14); M.cyl((x, wy, zc+s*tw*.44), (x, wy, zc+s*tw*.56), wr*.26, wr*.20, col, 'armor', 8)
+    for x, y, r in list(ends): M.cyl((x, y, zc-tw*.36), (x, y, zc+tw*.36), r*.93, r*.93, tuple(np.array(col)*.72), 'armor', 14); M.cyl((x, y, zc+s*tw*.36), (x, y, zc+s*tw*.54), r*.52, r*.36, col, 'armor', 10)
+    for x, y, r in rollers: M.cyl((x, y, zc-tw*.3), (x, y, zc+tw*.3), r, r, (58, 54, 50), 'dark', 10)
+lerp_ = lambda a, b, t: a+(b-a)*t
 def panzer(col=(98, 108, 116)):
     """ドイツ軍の中戦車（長砲身）"""
-    M = Mesh(); tracks(M, 5.6, 2.9, .95, .42, col, 8); M.box((0, .95, 0), (5.3, .7, 2.0), col, 'paintS'); M.box((-.1, 1.45, 0), (4.6, .55, 2.75), col, 'paintS', taper=(.96, .95)); M.box((2.2, 1.15, 0), (.9, .55, 1.95), col, 'paintS', pitch=-.35); M.box((.1, 2.05, 0), (2.5, .72, 1.95), col, 'paintS', taper=(.86, .8)); M.cyl((-.55, 2.4, 0), (-.55, 2.75, 0), .42, .40, col, 'paintS', 12); M.box((1.35, 2.02, 0), (.5, .5, .9), col, 'paintS'); M.cyl((1.4, 2.03, 0), (4.5, 2.09, 0), .085, .07, col, 'steel', 8); M.cyl((4.45, 2.09, 0), (4.8, 2.1, 0), .13, .13, col, 'steel', 8); M.box((-1.35, 2.0, 0), (.6, .5, 1.7), tuple(np.array(col)*.9), 'paintS'); return M
+    M = Mesh(); c = np.array(col, float); dk = tuple(c*.62); lt = tuple(np.minimum(c*1.06, 255)); A = 'armor'
+    for s in (-1, 1): track2(M, s*1.22, .40, [(2.42, .62, .35), (-2.55, .58, .30)], [1.86-i*.505 for i in range(8)], .235, .275, col, [(1.5, .97, .11), (.5, .97, .11), (-.6, .97, .11), (-1.6, .97, .11)], .16)
+    M.prof([(-2.72, .45), (2.35, .45), (2.86, .80), (2.62, 1.10), (1.5, 1.24), (-2.72, 1.24)], -.93, .93, dk, A) # 車体の下
+    for s in (-1, 1): M.box((0, 1.12, s*1.22), (5.75, .03, .48), lt, A); M.prof([(2.88, 1.12), (3.02, .92), (3.0, .90), (2.86, 1.09)], s*1.22-.23, s*1.22+.23, col, A); M.prof([(-2.86, 1.12), (-3.02, .94), (-3.0, .92), (-2.84, 1.08)], s*1.22-.23, s*1.22+.23, col, A)
+    M.hull([(1.52, 1.13, z) for z in (-1.38, 1.38)]+[(1.40, 1.72, z) for z in (-1.38, 1.38)]+[(-2.55, 1.13, z) for z in (-1.38, 1.38)]+[(-2.48, 1.72, z) for z in (-1.38, 1.38)], col, A) # 上部車体
+    M.hull([(-2.55, 1.2, z) for z in (-1.0, 1.0)]+[(-2.95, .95, z) for z in (-1.0, 1.0)]+[(-2.5, 1.68, z) for z in (-1.0, 1.0)]+[(-2.8, 1.45, z) for z in (-1.0, 1.0)], dk, A); M.cyl((-2.98, .95, -.75), (-2.98, .95, .75), .16, .16, (84, 66, 54), 'steel', 10) # 後部・マフラー
+    M.box((1.50, 1.50, .62), (.10, .16, .46), lt, A); M.box((1.56, 1.50, .62), (.03, .035, .30), (20, 20, 22), 'dark'); M.sph((1.47, 1.46, -.62), .17, lt, A, 10, 6); M.cyl((1.5, 1.46, -.62), (1.92, 1.48, -.62), .025, .02, (40, 40, 42), 'steel', 6)
+    for z in (-.55, .55): M.box((2.05, 1.19, z), (.62, .05, .52), lt, A, pitch=-.12)
+    for z in (-.95, .95): M.cyl((2.45, 1.16, z*1.28), (2.45, 1.34, z*1.28), .03, .03, dk, A, 6); M.sph((2.46, 1.40, z*1.28), .10, dk, A, 8, 5)
+    M.plan([(1.05, -.72), (.45, -1.02), (-.75, -.98), (-1.12, -.62), (-1.12, .62), (-.75, .98), (.45, 1.02), (1.05, .72)], 1.74, 2.34, col, A, .86, (-.1, 0)) # 砲塔
+    M.box((-1.42, 2.04, 0), (.52, .44, 1.62), tuple(c*.92), A, taper=(.94, .97)); M.box((-1.42, 2.28, 0), (.56, .04, 1.68), lt, A)
+    M.cyl((-.62, 2.33, 0), (-.62, 2.60, 0), .37, .35, col, A, 16); M.cyl((-.62, 2.60, 0), (-.62, 2.66, 0), .30, .27, lt, A, 14)
+    for k in range(5): a = k*1.257+.3; M.box((-.62+math.cos(a)*.37, 2.49, math.sin(a)*.37), (.05, .07, .20), (24, 24, 26), 'dark', yaw=-a)
+    M.box((.55, 2.36, .42), (.42, .05, .36), lt, A); M.cyl((.1, 2.33, -.45), (.1, 2.45, -.45), .12, .10, dk, A, 8)
+    for s in (-1, 1): M.box((-.2, 2.08, s*.99), (.55, .36, .05), lt, A, roll=-s*.13); M.box((.52, 2.10, s*.97), (.22, .12, .05), dk, A)
+    M.box((1.12, 2.06, 0), (.34, .50, 1.14), col, A, taper=(.75, .95)); M.box((1.32, 2.06, 0), (.26, .38, .46), lt, A); M.cyl((1.4, 2.06, 0), (2.15, 2.07, 0), .125, .105, col, A, 12); M.cyl((2.1, 2.07, 0), (4.55, 2.11, 0), .072, .058, tuple(c*.86), A, 10); M.cyl((4.5, 2.11, 0), (4.86, 2.115, 0), .105, .105, (60, 60, 60), A, 10); M.cyl((4.62, 2.11, 0), (4.70, 2.112, 0), .13, .13, (54, 54, 54), A, 10); M.cyl((1.4, 2.10, .34), (1.62, 2.10, .34), .03, .03, (36, 36, 38), 'steel', 6)
+    for i in range(7): M.box((2.78-i*.015, .84+.0*i, -.62+i*.21), (.07, .16, .18), (62, 57, 52), 'steel', pitch=.6) # 前面の予備履帯
+    M.box((-1.0, 1.24, 1.30), (1.2, .22, .24), tuple(c*.95), A); M.box((.6, 1.22, 1.32), (.8, .16, .16), (92, 78, 60), 'wood'); M.box((-.4, 1.24, -1.31), (1.7, .06, .08), (74, 64, 52), 'wood'); M.box((-1.9, 1.32, -1.28), (.62, .36, .28), tuple(c*.88), A)
+    for i in range(3): M.box((-1.95+i*.02, 1.86, -.55+i*.22), (.36, .26, .17), (92, 96, 88) if i % 2 else tuple(c*.8), A)
+    M.box((-2.0, 1.75, .45), (.75, .05, .8), dk, A); [M.box((-2.3+i*.13, 1.785, .45), (.06, .03, .72), (40, 40, 42), 'dark') for i in range(6)]
+    return M
 def t34(col=(96, 92, 76)):
-    M = Mesh(); tracks(M, 6.1, 3.0, .98, .5, col, 5); M.box((0, .98, 0), (5.7, .75, 2.0), col, 'paintS'); M.box((-.1, 1.5, 0), (5.4, .55, 2.95), col, 'paintS', taper=(.80, .72)); M.box((2.45, 1.3, 0), (1.3, .5, 2.5), col, 'paintS', pitch=-.55); M.sph((.45, 2.0, 0), 1.18, col, 'paintS', 14, 8, (1.15, .55, .92)); M.box((1.6, 2.0, 0), (.5, .45, .7), col, 'paintS'); M.cyl((1.6, 2.02, 0), (4.3, 2.08, 0), .09, .075, col, 'steel', 8); M.cyl((-2.4, 1.9, .9), (-1.2, 1.9, .9), .22, .22, tuple(np.array(col)*.85), 'paintS', 8); return M
+    M = Mesh(); c = np.array(col, float); dk = tuple(c*.62); lt = tuple(np.minimum(c*1.07, 255)); A = 'armor'
+    for s in (-1, 1): track2(M, s*1.24, .50, [(2.42, .62, .28), (-2.42, .60, .33)], [1.72-i*.90 for i in range(5)], .415, .455, col, (), .17, .035)
+    M.prof([(-2.45, .42), (2.15, .42), (2.78, .92), (2.6, 1.02), (-2.75, 1.02)], -.95, .95, dk, A)
+    M.hull([(2.78, .97, z) for z in (-1.0, 1.0)]+[(2.30, 1.02, z) for z in (-1.48, 1.48)]+[(1.28, 1.62, z) for z in (-1.02, 1.02)]+[(-2.80, 1.02, z) for z in (-1.48, 1.48)]+[(-2.28, 1.62, z) for z in (-1.02, 1.02)], col, A) # 傾けた装甲の車体
+    for s in (-1, 1):
+        M.box((0, 1.02, s*1.24), (5.75, .03, .52), lt, A); M.prof([(2.86, 1.02), (3.04, .84), (3.02, .82), (2.84, .99)], s*1.24-.25, s*1.24+.25, col, A)
+        for x in (-1.75, -.55): M.cyl((x-.45, 1.30, s*1.36), (x+.45, 1.30, s*1.36), .185, .185, tuple(c*.9), A, 12)
+        for x in (.55, 1.05): M.cyl((x, 1.42, s*1.24), (x+.42, 1.42, s*1.24), .02, .02, dk, 'steel', 5)
+    M.box((2.05, 1.34, .42), (.62, .07, .56), lt, A, pitch=-.52); M.box((2.08, 1.42, .42), (.16, .06, .36), dk, A, pitch=-.52); M.sph((2.0, 1.36, -.46), .20, lt, A, 10, 6); M.cyl((2.08, 1.38, -.46), (2.42, 1.41, -.46), .028, .022, (40, 40, 40), 'steel', 6); M.sph((2.25, 1.20, .98), .09, dk, A, 8, 5)
+    M.plan([(1.32, -.42), (.55, -.92), (-.62, -.86), (-1.02, -.46), (-1.02, .46), (-.62, .86), (.55, .92), (1.32, .42)], 1.60, 2.26, col, A, .74, (.1, 0)) # 砲塔
+    for s in (-1, 1): M.cyl((.10, 2.24, s*.31), (.10, 2.30, s*.31), .27, .25, lt, A, 14); M.cyl((-.45, 2.02, s*.80), (.35, 2.02, s*.84), .018, .018, dk, 'steel', 5); M.box((.55, 2.0, s*.80), (.18, .05, .05), (24, 24, 24), 'dark')
+    M.cyl((.55, 2.26, .3), (.55, 2.38, .3), .07, .06, dk, A, 8); M.cyl((-.55, 2.22, 0), (-.55, 2.31, 0), .20, .17, dk, A, 10)
+    M.hull([(1.15, 1.74, z) for z in (-.44, .44)]+[(1.15, 2.20, z) for z in (-.36, .36)]+[(1.52, 1.84, z) for z in (-.34, .34)]+[(1.50, 2.10, z) for z in (-.30, .30)], lt, A); M.cyl((1.45, 1.97, 0), (1.95, 1.98, 0), .125, .11, col, A, 12); M.cyl((1.9, 1.98, 0), (3.12, 2.0, 0), .068, .060, tuple(c*.82), A, 10)
+    M.box((-1.6, 1.65, 0), (1.1, .07, 1.5), dk, A); [M.box((-2.0+i*.16, 1.69, 0), (.07, .03, 1.3), (42, 42, 40), 'dark') for i in range(6)]
+    for s in (-1, 1): M.cyl((-2.72, 1.22, s*.38), (-2.98, 1.30, s*.38), .11, .10, (78, 60, 50), 'steel', 10)
+    M.box((-.2, 1.10, 1.36), (.9, .15, .18), (90, 76, 58), 'wood'); return M
+def wheel(M, x, z, r=.48, w=.26): s = 1 if z > 0 else -1; M.cyl((x, r, z-w/2), (x, r, z+w/2), r, r, (44, 42, 40), 'dark', 18); M.cyl((x, r, z+s*w*.36), (x, r, z+s*w*.52), r*.60, r*.52, (96, 98, 92), 'armor', 12); M.cyl((x, r, z+s*w*.45), (x, r, z+s*w*.62), r*.2, r*.16, (70, 70, 66), 'steel', 8)
 def truck(col=(104, 108, 104), cover=True, rockets=False):
-    M = Mesh(); dk = (44, 42, 40)
-    for x in (2.0, -1.3, -2.1)[:3 if rockets else 2]:
-        for s in (-1, 1): M.cyl((x, .48, s*.72), (x, .48, s*1.0), .48, .48, dk, 'dark', 12)
-    M.box((0, .85, 0), (5.8, .22, 1.0), dk, 'steel'); M.box((2.3, 1.3, 0), (1.3, .75, 1.25), col, 'paintS', taper=(.9, .85)); M.box((1.05, 1.65, 0), (1.35, 1.4, 1.85), col, 'paintS', taper=(.85, .9)); M.box((1.62, 2.0, 0), (.12, .5, 1.5), GL, 'glass')
+    M = Mesh(); dk = (44, 42, 40); c = np.array(col, float); A = 'armor'; lt = tuple(np.minimum(c*1.06, 255))
+    for x in (2.05, -1.45, -2.45)[:3 if rockets else 2]:
+        for s in (-1, 1): wheel(M, x, s*.86); (x < 0 and wheel(M, x, s*.60))
+    M.box((-.2, .82, 0), (6.0, .16, .86), dk, 'steel'); M.box((2.98, .72, 0), (.10, .18, 1.9), tuple(c*.8), A); M.hull([(1.35, .95, z) for z in (-.55, .55)]+[(2.82, .92, z) for z in (-.42, .42)]+[(1.35, 1.62, z) for z in (-.52, .52)]+[(2.76, 1.50, z) for z in (-.38, .38)], col, A); M.box((2.82, 1.22, 0), (.06, .56, .66), (52, 52, 50), 'dark'); [M.box((2.86, 1.22, -.27+i*.09), (.03, .52, .02), lt, 'steel') for i in range(7)]
+    for s in (-1, 1):
+        for k in range(6): a, b = math.pi*(k/6)*.92+.12, math.pi*((k+1)/6)*.92+.12; M.quad((2.05+math.cos(a)*.62, .52+math.sin(a)*.60, s*.62), (2.05+math.cos(a)*.62, .52+math.sin(a)*.60, s*1.04), (2.05+math.cos(b)*.62, .52+math.sin(b)*.60, s*1.04), (2.05+math.cos(b)*.62, .52+math.sin(b)*.60, s*.62), tuple(c*.92), A)
+        M.box((.85, .62, s*.92), (1.2, .05, .32), tuple(c*.8), A); M.cyl((2.62, 1.18, s*.66), (2.78, 1.18, s*.66), .13, .13, (150, 150, 146), 'steel', 12); M.box((.92, 1.86, s*.915), (.62, .42, .03), GL, 'glass')
+    M.hull([(x, .82, z) for x in (.30, 1.45) for z in (-.92, .92)]+[(1.50, 1.60, z) for z in (-.90, .90)]+[(.30, 2.22, z) for z in (-.84, .84)]+[(1.26, 2.22, z) for z in (-.82, .82)], col, A); M.hull([(1.505, 1.64, z) for z in (-.74, .74)]+[(1.30, 2.12, z) for z in (-.70, .70)]+[(1.47, 1.64, z) for z in (-.74, .74)]+[(1.27, 2.12, z) for z in (-.70, .70)], GL, 'glass'); M.box((.78, 2.25, 0), (1.08, .06, 1.74), tuple(c*.9), A)
     if rockets:
-        for k in range(8): M.box((-1.0, 2.5, -.95+k*.27), (4.6, .16, .05), col, 'steel', pitch=.30); M.cyl((-1.8, 2.35, -.95+k*.27), (-.2, 2.85, -.95+k*.27), .07, .07, (90, 92, 84), 'paintS', 6)
-        M.box((-1.2, 1.7, 0), (.4, 1.4, .8), col, 'steel')
-    elif cover: M.loft([np.array([[x, 1.05, -1.05], [x, 2.2, -1.02], [x, 2.65, -.6], [x, 2.75, 0], [x, 2.65, .6], [x, 2.2, 1.02], [x, 1.05, 1.05]]) for x in (-2.95, .25)], tuple(np.array(col)*.92), 'cloth', True, 1)
-    else: M.box((-1.35, 1.35, 0), (3.2, .6, 2.0), col, 'wood')
+        for k in range(8): M.box((-1.2, 2.45, -.95+k*.27), (4.9, .15, .05), col, 'steel', pitch=.30); M.cyl((-2.0, 2.32, -.95+k*.27), (-.3, 2.84, -.95+k*.27), .066, .066, (90, 92, 84), 'armor', 8); M.cyl((-.3, 2.84, -.95+k*.27), (.05, 2.95, -.95+k*.27), .066, .01, (110, 108, 96), 'armor', 8)
+        M.box((-1.2, 1.7, 0), (.3, 1.5, .7), col, 'steel'); M.box((-1.6, 1.0, 0), (3.2, .10, 1.8), col, 'steel'); [M.cyl((-2.6, 1.0, s*.6), (-1.2, 2.2, s*.4), .05, .05, dk, 'steel', 6) for s in (-1, 1)]
+    else:
+        M.box((-1.55, 1.05, 0), (3.55, .10, 2.12), (98, 84, 64), 'wood'); [M.box((-1.55, 1.32, s*1.04), (3.55, .46, .05), tuple(c*.95), 'wood') for s in (-1, 1)]; [M.box((x, 1.32, 0), (.05, .46, 2.10), tuple(c*.95), 'wood') for x in (-3.31, .21)]
+        if cover:
+            sec = lambda x, k: np.array([[x, 1.45, -1.05], [x, 2.35*k, -1.03], [x, 2.72*k, -.80], [x, 2.88*k, -.35], [x, 2.92*k, 0], [x, 2.88*k, .35], [x, 2.72*k, .80], [x, 2.35*k, 1.03], [x, 1.45, 1.05]]); M.loft([sec(x, .985 if i % 2 else 1.) for i, x in enumerate(np.linspace(-3.32, .22, 9))], tuple(c*.88), 'cloth', True, 1)
+        else: M.box((-1.9, 1.32, .1), (2.2, .42, 1.5), (112, 98, 74), 'cloth', taper=(.86, .8)); M.box((-.4, 1.35, -.3), (.8, .5, .9), (104, 88, 64), 'wood')
     return M
 def halftrack(col=(98, 108, 116)):
-    M = Mesh(); tracks(M, 3.6, 2.1, .75, .3, col, 5); [M.cyl((2.2, .45, s*.75), (2.2, .45, s*1.0), .45, .45, (44, 42, 40), 'dark', 12) for s in (-1, 1)]; M.box((.2, 1.05, 0), (5.2, .5, 1.9), col, 'paintS'); M.box((2.3, 1.35, 0), (1.5, .6, 1.4), col, 'paintS', taper=(.8, .85)); M.box((-.7, 1.6, 0), (3.6, .8, 2.0), col, 'paintS', taper=(.94, 1.06)); M.box((-.7, 2.01, 0), (3.2, .02, 1.7), (50, 46, 42), 'dark'); return M
+    M = Mesh(); c = np.array(col, float); A = 'armor'; dk = tuple(c*.62); lt = tuple(np.minimum(c*1.06, 255))
+    for s in (-1, 1): track2(M, s*.86, .30, [(.62, .58, .30), (-2.45, .55, .27)], [.05-i*.37 for i in range(6)], .33, .38, col, (), .14); wheel(M, 2.15, s*.86, .47, .24); M.box((1.95, 1.02, s*.86), (1.2, .05, .36), tuple(c*.9), A, pitch=-.10); M.box((-.9, 1.0, s*.90), (3.6, .04, .34), lt, A); M.box((-.9, 1.18, s*1.0), (2.6, .28, .22), tuple(c*.95), A)
+    M.hull([(2.95, .72, z) for z in (-.36, .36)]+[(2.85, 1.18, z) for z in (-.44, .44)]+[(1.05, 1.52, z) for z in (-.86, .86)]+[(1.05, .72, z) for z in (-.60, .60)]+[(1.05, 1.15, z) for z in (-.95, .95)], col, A)
+    for s in (-1, 1): M.hull([(1.05, 1.12, s*.95), (1.05, .98, s*.80), (-2.95, 1.0, s*.86), (1.05, 1.98, s*.72), (-2.75, 1.86, s*.74), (-2.98, 1.12, s*1.0), (1.05, 1.12, s*.89), (1.05, 1.98, s*.67), (-2.75, 1.86, s*.69), (-2.98, 1.12, s*.94)], col, A); M.box((.75, 1.62, s*.855), (.30, .08, .03), (24, 24, 26), 'dark', roll=-s*.27)
+    M.hull([(1.05, 1.50, z) for z in (-.84, .84)]+[(.72, 2.0, z) for z in (-.70, .70)]+[(1.0, 1.50, z) for z in (-.84, .84)]+[(.67, 2.0, z) for z in (-.70, .70)], lt, A); [M.box((.97, 1.74, z), (.05, .09, .42), (24, 24, 26), 'dark', pitch=.5) for z in (-.34, .34)]; M.hull([(1.05, 1.98, z) for z in (-.70, .70)]+[(.05, 2.02, z) for z in (-.70, .70)]+[(.05, 1.98, z) for z in (-.70, .70)], col, A)
+    M.box((-1.3, 1.02, 0), (3.2, .05, 1.5), (52, 48, 44), 'dark'); [M.box((-1.4, 1.30, s*.55), (2.5, .10, .34), (92, 78, 60), 'wood') for s in (-1, 1)]; M.hull([(-2.98, 1.05, z) for z in (-.95, .95)]+[(-2.78, 1.84, z) for z in (-.72, .72)]+[(-2.93, 1.05, z) for z in (-.95, .95)]+[(-2.73, 1.84, z) for z in (-.72, .72)], tuple(c*.92), A); M.box((.35, 2.12, 0), (.05, .34, .62), lt, A); M.cyl((.3, 2.16, 0), (1.15, 2.18, 0), .03, .022, (38, 38, 40), 'steel', 6)
+    return M
 def gun(col=(98, 100, 92), L=3.4):
     M = Mesh(); [M.cyl((0, .55, s*.75), (0, .55, s*.92), .55, .55, (56, 52, 46), 'wood', 14) for s in (-1, 1)]; M.box((.25, 1.05, 0), (.08, 1.1, 1.9), col, 'paintS', pitch=.15); M.cyl((-.4, 1.0, 0), (L, 1.35+L*.12, 0), .11, .07, col, 'steel', 9); [M.box((-1.6, .5, s*.55), (3.2, .16, .16), col, 'steel', yaw=s*.16, pitch=.16) for s in (-1, 1)]; return M
 def man(col=(96, 92, 78), pose=0):
@@ -252,6 +328,7 @@ def build(P):
     M = Mesh(); g = np.random.default_rng(5)
     for _ in range(9): c = g.uniform(-2.6, 2.6, 3); a = g.normal(size=3); a /= np.linalg.norm(a); b = np.cross(a, g.normal(size=3)); b /= np.linalg.norm(b); q = .016; M.quad(c-a*q-b*q, c+a*q-b*q, c+a*q+b*q, c-a*q+b*q, (246, 248, 252), 'snow')
     A('flakes', M, 0)
+    for i in range(4): A(f'grass{i}', grass(i, straw=i == 3), 0)
     i = L.write(P); print(len(i), 'models', sum(v['tris'] for v in i.values()), 'tris'); return i
 if __name__ == '__main__':
     import time; t = time.time(); P = PackW('/home/user/work/world_st'); I = build(P); P.close(); print(round(time.time() - t, 1), 's'); print({k: v['tris'] for k, v in I.items()})

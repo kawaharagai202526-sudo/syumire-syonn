@@ -5,7 +5,7 @@ def mat(name, rough=.85, metal=0, spec=.03, pat=0, scale=1., emis=0, alpha=1.):
     """pat: 0なし 1れんが 2しっくい・コンクリート 3外板 4板張り 5波板 6むら"""
     if name not in MATS: MATS[name] = len(MAT); MAT.append([rough, metal, spec, pat, scale, 0, emis, alpha])
     return MATS[name]
-for a in [('plain', .85), ('brick', .92, 0, .03, 1, .5), ('plaster', .9, 0, .03, 2, 1.6), ('conc', .88, 0, .03, 2, 2.4), ('wood', .9, 0, .03, 4, .22), ('iron', .7, 0, .04, 5, .16), ('paint', .55, 0, .045, 3, 1.0), ('paintS', .5, 0, .045, 3, .55), ('hull', .55, 0, .045, 3, 4.5), ('steel', .45, .6, .5, 6, 1.5), ('glass', .12, 0, .06), ('dark', .95, 0, .01), ('rubble', .95, 0, .02, 7, .55), ('fire', .9, 0, 0, 0, 1, 1.), ('disc', .4, 0, .04, 0, 1, 0, .16), ('cloth', .95, 0, .02, 6, 1.), ('tree', .95, 0, .02, 6, 1.4), ('deck', .8, 0, .03, 4, .30), ('snow', .8, 0, .03, 6, 3.), ('mast', .6, 0, .04), ('foam', .7, 0, .03, 6, 2., 0, .7)]: mat(*a)
+for a in [('plain', .85), ('brick', .92, 0, .03, 1, .5), ('plaster', .9, 0, .03, 2, 1.6), ('conc', .88, 0, .03, 2, 2.4), ('wood', .9, 0, .03, 4, .22), ('iron', .7, 0, .04, 5, .16), ('paint', .55, 0, .045, 3, 1.0), ('paintS', .5, 0, .045, 3, .55), ('hull', .55, 0, .045, 3, 4.5), ('steel', .45, .6, .5, 6, 1.5), ('glass', .12, 0, .06), ('dark', .95, 0, .01), ('rubble', .95, 0, .02, 7, .55), ('fire', .9, 0, 0, 0, 1, 1.), ('disc', .4, 0, .04, 0, 1, 0, .16), ('cloth', .95, 0, .02, 6, 1.), ('tree', .95, 0, .02, 6, 1.4), ('deck', .8, 0, .03, 4, .30), ('snow', .8, 0, .03, 6, 3.), ('mast', .6, 0, .04), ('foam', .7, 0, .03, 6, 2., 0, .7), ('grass', .95, 0, .01, 8, 1.), ('armor', .62, 0, .04, 9, 1.), ('leaf', .85, 0, .03, 10, 1.)]: mat(*a)
 class Mesh:
     def __init__(s): s.v = []; s.f = []; s.c = []; s.m = []; s.n = 0; s.sm = []
     def add(s, v, f, col, m='plain', smooth=0):
@@ -22,6 +22,12 @@ class Mesh:
         cc = np.tile(np.asarray(col, float), (12, 1)); 
         if top is not None: cc[2:4] = top
         return s.add(v @ rot(yaw, pitch, roll).T + np.array(c), f, cc, m)
+    def hull(s, pts, col, m='plain'): # 点の集まりを包む凸の立体（装甲板の箱など）
+        from scipy.spatial import ConvexHull
+        p = np.asarray(pts, float); h = ConvexHull(p); f = h.simplices.copy(); n = np.cross(p[f[:, 1]]-p[f[:, 0]], p[f[:, 2]]-p[f[:, 0]]); fl = (n*h.equations[:, :3]).sum(1) < 0; f[fl] = f[fl][:, ::-1]; return s.add(p, f, col, m)
+    def plan(s, poly, y0, y1, col, m='plain', k=1., c=(0, 0)): # 上から見た形を高さ y0〜y1 に立ち上げる（k=上の面の縮み）
+        q = np.asarray(poly, float); return s.hull(np.concatenate([np.c_[q[:, 0], np.full(len(q), y0), q[:, 1]], np.c_[(q[:, 0]-c[0])*k+c[0], np.full(len(q), y1), (q[:, 1]-c[1])*k+c[1]]]), col, m)
+    def prof(s, poly, z0, z1, col, m='plain'): q = np.asarray(poly, float); return s.hull(np.concatenate([np.c_[q, np.full(len(q), z0)], np.c_[q, np.full(len(q), z1)]]), col, m) # 横から見た形を幅 z0〜z1 にのばす
     def quad(s, a, b, c, d, col, m='plain'): return s.add([a, b, c, d], [[0,1,2],[0,2,3]], col, m)
     def cyl(s, a, b, r0, r1, col, m='plain', n=12, cap=True, smooth=1):
         a = np.array(a, float); b = np.array(b, float); d = b - a; L = np.linalg.norm(d); d = d / max(L, 1e-9); u = np.cross(d, [0,1,0] if abs(d[1]) < .9 else [1,0,0]); u /= np.linalg.norm(u); w = np.cross(d, u); t = np.arange(n) * 2 * np.pi / n; ring = np.cos(t)[:, None] * u + np.sin(t)[:, None] * w; v = np.concatenate([a + ring * r0, b + ring * r1]); i = np.arange(n); j = (i + 1) % n; f = np.concatenate([np.stack([i, i+n, j], 1), np.stack([j, i+n, j+n], 1)]); s.add(v, f, col, m, smooth)
