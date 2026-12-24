@@ -22,7 +22,7 @@ export function along(P, s, d) { let k = 0; d = clamp(d, 0, s[s.length - 1]); le
 export const tintOf = (r, g, b) => (63 << 24 | b << 16 | g << 8 | r) >>> 0; // 128 が等倍
 export class Scene {
   constructor(t, G) { this.t = t; this.G = G; this.inst = []; this.vol = []; this.light = []; this.stroke = []; this.labels = []; this.poly = null; this.ui = {}; this.env = {}; this.cam = null; }
-  look(eye, at, fov = 40, roll = 0) { this.cam = { eye, at, fov, roll }; return this; }
+  look(eye, at, fov = 40, roll = 0) { this.cam = { eye, at, fov, roll }; if (Scene.view) Scene.view(this); return this; } // Scene.view: ブラウザ版の見まわし
   put(m, p, yaw = 0, o = {}) { this.inst.push({ m, p, yaw, pitch: o.pitch || 0, roll: o.roll || 0, s: o.s || 1, sv: o.sv, tint: o.tint || 0x3f808080, emis: o.emis || 0, burn: o.burn || 0, snow: o.snow ?? 1, seed: o.seed || 0, nosh: o.nosh ? 1 : 0, id: o.id }); return this; }
   ground(m, x, z, yaw, o = {}) { const G = this.G, y = G.y(x, z), e = o.L || 3, c = Math.cos(yaw), s = Math.sin(yaw), a = G.y(x + c * e, z - s * e), b = G.y(x - c * e, z + s * e), l = G.y(x - s * e * .6, z - c * e * .6), r = G.y(x + s * e * .6, z + c * e * .6); return this.put(m, [x, y + (o.up || 0), z], yaw, { ...o, pitch: Math.atan2(a - b, 2 * e) + (o.pitch || 0), roll: Math.atan2(r - l, 1.2 * e) * -1 + (o.roll || 0) }); }
   // 煙: kind=plume/oil/drift/bomb/blast/puff/splash, p=根もと, h=模型の高さ(m)
