@@ -12,7 +12,7 @@
 | 場所 | 中身 |
 |---|---|
 | `stalingrad/` `pearlharbor/` | 作品ごとのもの。`film.js`（筋書き：時刻 t → カメラ・天気・物・煙・字幕）、`script.json`（語りの台本）、`terrain.py`（地形）、`models.py` など（模型）、`score.py`（曲）、`sfx.py`（効果音）、`about.js`（3D版の説明・出典・表記） |
-| `engine/` | 描画プログラム（`kino.ispc` `kino.cpp`）、書き出し（`render.mjs`）、文字（`overlay.js`）、仕上げ（`final.mjs`） |
+| `engine/` | 描画プログラム（`kino.ispc` `kino.cpp`）、書き出し（`render.mjs`）、文字（`overlay.js`）、文字の自動検査（`ovcheck.mjs`）、仕上げ（`final.mjs`） |
 | `web/` | 3D版。データづくり（`pack.py` `smokepack.py`）、描画（`shaders.js` `engine.js`）、画面（`app.js` `template.html`）、組み立て（`build.mjs`）、点検（`dev.mjs` `pagetest.mjs`） |
 | `tools/` | 共通の道具。標高と座標、模型の形、煙と爆発の計算、語りの声、曲、音の合わせ込み |
 
@@ -23,6 +23,7 @@
 3. 音: `tools/tts.py <作品>`（語り）→ `tools/timing.py`（区切りの時刻）→ `node tools/events.mjs`（爆発などの時刻）→ `score.py` `sfx.py` → `tools/mix.py`
 4. 描画プログラム: `bash engine/build.sh`（ISPC 1.22、Embree 4、TBB、ffmpeg が必要）
 5. 絵: `node engine/render.mjs <作品> <開始秒> <終了秒> --size 2560x1440 --spp 8 --ao 4 --out <フォルダ>`。48コマごとに保存し、止まっても同じ命令で続きから進む
+   文字を直したら `node engine/ovcheck.mjs <作品>` で、文字の重なり・目印との接触・はみ出しがないか調べる
 6. MP4: `node engine/final.mjs <作品> <絵のフォルダ> <音.wav> <出力.mp4> --size 2560x1440`
 7. 3D版: `web/pack.py` と `web/smokepack.py` でデータを作り、`node web/build.mjs` で組み立てる
 

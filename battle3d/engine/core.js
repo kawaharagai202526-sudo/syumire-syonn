@@ -47,3 +47,5 @@ export const sunDir = (az, el) => { const a = rad(az), e = rad(el); return [Math
 export class Ground { constructor(levels) { this.L = levels; } // {x0,z0,dx,nx,nz,h}
   h(x, z) { for (const g of this.L) { const u = (x - g.x0) / g.dx, v = (z - g.z0) / g.dx; if (u >= 0 && v >= 0 && u < g.nx - 1 && v < g.nz - 1) { const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.nx + i, h = g.h; return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + g.nx] * (1 - a) + h[k + g.nx + 1] * a) * b) * (g.k || 1); } } return 0; }
   y(x, z) { return this.h(x, z) - (x * x + z * z) / 12742000; } }
+// 字幕の後ろの暗いぼかしの濃さ。字幕ごとに点いたり消えたりしてちらつかないように、短い切れ目では保ち、長い切れ目だけゆっくり消す
+export function capShade(t, TL) { let m = 9; for (const k in TL) { const L = TL[k]; m = Math.min(m, Math.max(0, L.a - .15 - t, t - L.b - .35)); } return 1 - smooth(.9, 1.9, m); }
