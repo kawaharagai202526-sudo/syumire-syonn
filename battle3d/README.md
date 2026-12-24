@@ -25,6 +25,7 @@
 5. 絵: `node engine/render.mjs <作品> <開始秒> <終了秒> --size 2560x1440 --spp 8 --ao 4 --out <フォルダ>`。48コマごとに保存し、止まっても同じ命令で続きから進む
    文字を直したら `node engine/ovcheck.mjs <作品>` で、文字の重なり・目印との接触・はみ出しがないか調べる
 6. MP4: `node engine/final.mjs <作品> <絵のフォルダ> <音.wav> <出力.mp4> --size 2560x1440`
+   できたら `python tools/flashcheck.py <動画>` で、強い点滅がないか（画面の1/4をこえる広さで1秒に3回まで）を調べる
 7. 3D版: `web/pack.py` と `web/smokepack.py` でデータを作り、`node web/build.mjs` で組み立てる
 
 1枚だけ試すとき: `node engine/render.mjs <作品> 0 1 --at 168.6 --size 1280x720 --out <フォルダ>`（3D版は `node web/dev.mjs <作品> <データ> <出力> 168.6`）
