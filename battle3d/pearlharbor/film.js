@@ -3,6 +3,7 @@ import { Scene, clamp, lerp, smooth, ease, win, rad, rnd, hash, noise1, track, c
 import { DUR, LINES, SEG } from './timing.js';
 import { SHIPS, NAMES, ship, yawOf, dirv, drop } from './fleet.js';
 export const world = { dir: 'world_ph', patches: [4, 3, 2, 1, 0] };
+export const web = { waterY: 0, grass: 1.62, feat: { aux: 0, terr: 0, dir: 0, sea: 1, wake: 1, wattex: 1, clear: 1, globe: 1 } }; // ブラウザ版で使う仕組み
 export const title = '真珠湾攻撃', CH = ['', '北の海へ', '日曜日の朝', '見すごされた知らせ', '午前7時55分', '第二波', '残ったもの', '終章'];
 // ---- 時間割 ----
 export const TL = {}; { let t = 8.2, ch = 0; for (const l of LINES) { if (l.ch !== ch) { t += 1.3; ch = l.ch; } TL[l.id] = { id: l.id, a: t, b: t + DUR[l.id], ch: l.ch, text: l.t }; t += DUR[l.id] + ({ a3: 1.6, b1: .9, b2: 1.4, c3: .7, d1: 1.0, d2: 1.4, d3: 2.2, d4: 2.2, d5: 3.4, e1: 1.0, e2: 1.0, e3: 3.0, f1: 1.0, f3: 1.0, g3: 1.6, h2: 1.8 }[l.id] ?? .6); } }
