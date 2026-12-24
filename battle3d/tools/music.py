@@ -40,3 +40,32 @@ def render(parts, dur, tmp, wetT=3.0):
         if P.bright: a = sosfilt(butter(1, P.bright, 'low', fs=SR, output='sos'), a, axis=0)
         dry += a*(1-P.wet*.5); wet += a*P.wet
     I = ir(wetT); w = np.stack([fftconvolve(wet[:, c], I[:, c])[:n] for c in (0, 1)], 1); return dry + w*2.2
+def kit(P, CH): # 譜面を書くための小道具（長さの割り付け・旋律・和音・くり返し・打楽器）
+    def bars(a, b, nom): n = max(1, round((b-a)/nom)); return [a + (b-a)*i/n for i in range(n+1)]
+    def mel(q, t, bt, s, v=74): # 旋律: "長さ:音" を並べる。R は休み
+        for w in s.split():
+            d, k = w.split(':'); d = float(d)*bt
+            if k != 'R': P[q].note(t, d*.97, p(k), v)
+            t += d
+        return t
+    def pad(t0, t1, seq, nom, v=54, q='str', bass=True, over=.35, up=108, lo=84):
+        X = bars(t0, t1, nom); c = seq.split()
+        for i in range(len(X)-1): k = ps(CH[c[i % len(c)]]); P[q].chord(X[i], X[i+1]-X[i]+over, k, v); bass and P['cb'].note(X[i], X[i+1]-X[i]+over, k[0]-12 if k[0] > 38 else k[0], v-4); m = (X[i]+X[i+1])/2; P[q].swell(X[i], m, lo, up, 6); P[q].swell(m, X[i+1], up, lo, 6)
+        return X
+    def ost(t0, t1, bt, pat, v0, v1, qs=('low',), acc=(0, 3, 6)):
+        n = max(1, int(round((t1-t0)/bt))); bt = (t1-t0)/n; c = pat.split()
+        for i in range(n):
+            v = v0 + (v1-v0)*i/n + (9 if i % 8 in acc else -4)
+            if c[i % len(c)] != 'R': [P[q].note(t0+i*bt, bt*.72, p(c[i % len(c)]), v) for q in qs]
+        return bt
+    def hits(q, t0, t1, bt, pat, k, v0, v1):
+        n = max(1, int(round((t1-t0)/bt))); bt = (t1-t0)/n
+        for i in range(n):
+            x = pat[i % len(pat)]
+            if x != '.': P[q].note(t0+i*bt, .8, k, (v0 + (v1-v0)*i/n)*(1. if x == 'X' else .72))
+    def roll(t0, t1, k, v0, v1, q='timp', dt=.075):
+        n = max(1, int((t1-t0)/dt)); [P[q].note(t0+i*dt, dt*1.4, k, v0 + (v1-v0)*(i/n)**1.5) for i in range(n)]
+    def arp(q, X, seq, idx, v=52, div=8, ln=1.5, oct=0): # 分散和音
+        c = seq.split()
+        for i in range(len(X)-1): k = ps(CH[c[i % len(c)]]); k = k + [z+12 for z in k]; d = (X[i+1]-X[i])/div; [P[q].note(X[i]+d*j, ln, k[idx[j % len(idx)]]+12*oct, v - (j % 2)*7) for j in range(div)]
+    return bars, mel, pad, ost, hits, roll, arp

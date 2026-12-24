@@ -34,3 +34,21 @@ class Mix:
     def add(s, x, t, g=1.): i = int(t*SR); (i < 0) and (x := x[-i:]) is not None; i = max(0, i); m = min(len(x), len(s.a)-i); s.a[i:i+m] += x[:m]*g; return s
     def bed(s, fn, t0, t1, g=1., fi=.5, fo=.6, **k): # 場面の間ずっと鳴る音。前後をなめらかに消す
         a, b = t0-fi*.5, t1+fo*.5; n = int((b-a)*SR); x = fn(n, **k); e = np.ones(n); i, o = int(fi*SR), int(fo*SR); e[:i] *= np.sin(np.linspace(0, np.pi/2, i)); e[-o:] *= np.cos(np.linspace(0, np.pi/2, o)); return s.add(x*e[:, None], a, g)
+def waves(n, k=1.): # 荒れた海: ゆっくり寄せてくずれる波
+    s = slow(n, .28, 0, 1, 2)**2; return (bp(nz(n), 180, 700)*(.35 + s)*1.0 + bp(nz(n), 700, 4200)*s*.75 + lp(nz(n), 120)*(.5 + s)*1.3)*k
+def ship(n, f0=22., k=1.): # 大きな船の機関のひびき
+    t = np.arange(n)/SR; f = f0*(1 + .01*(slow(n, .5)[:, 0]-.5)); ph = 2*np.pi*np.cumsum(f)/SR; w = sum(np.sin(ph*h + h)/h for h in (1, 2, 3, 4, 6)); return (lp(w[:, None]*[1, .9] + nz(n)*.25, 150)*.9 + bp(nz(n), 200, 900)*.10*slow(n, f0/6, .5, 1.))*k
+def hum(n, f=60., k=1.): t = np.arange(n)/SR; w = np.sin(2*np.pi*f*t) + .6*np.sin(2*np.pi*2*f*t+1) + .3*np.sin(2*np.pi*5*f*t+2) + .12*np.sin(2*np.pi*f*31*t); return (w[:, None]*[.30, .30] + bp(nz(n), 1500, 5000)*.05)*k
+WABUN = {'イ': '.-', 'ロ': '.-.-', 'ハ': '-...', 'ニ': '-.-.', 'ホ': '-..', 'ト': '..-..', 'タ': '-.', 'カ': '.-..', 'レ': '---', 'ラ': '...', 'ノ': '..--', 'ヤ': '.--', 'マ': '-..-', '゛': '..', '1': '.----', '2': '..---', '0': '-----', '8': '---..'}
+def morse(text, u=.055, f=780., k=1.): # 和文モールス符号（かなと数字）。無線機の音のように細く
+    o = [np.zeros(int(SR*.05))]; tone = lambda d: (lambda t: np.sin(2*np.pi*f*t)*np.minimum(1, np.minimum(t, d-t)/.005))(np.arange(int(SR*d))/SR)
+    for c in text:
+        if c == ' ': o.append(np.zeros(int(SR*u*4))); continue
+        for m in WABUN[c]: o += [tone(u if m == '.' else 3*u), np.zeros(int(SR*u))]
+        o.append(np.zeros(int(SR*u*2)))
+    a = np.concatenate(o); s = bp(nz(len(a)), 500, 2600)*.06*slow(len(a), 5, .4, 1.); return (a[:, None]*[.5, .5]*slow(len(a), 1.4, .7, 1.) + s)*k
+def shot(r=300., k=1., pan=0.): # 艦砲・高射砲: 鋭く短い音
+    far = min(1., r/2500.); n = int(SR*(.7 + far)); t = np.arange(n)/SR; x = nz(n); a = hp(x, 1200)*np.exp(-t/.012)[:, None]*(1-far)**2*1.6 + bp(x, 160, 1500*(1-.7*far))*np.exp(-t/(.07+.16*far))[:, None]*1.3 + (np.sin(2*np.pi*np.cumsum(60+90*np.exp(-t*18))/SR)*np.exp(-t/.12))[:, None]*[1.2, 1.2]; a[-1200:] *= np.linspace(1, 0, 1200)[:, None]; q = pan*.7; return a*(300./(300.+r))**.75*k*[np.cos((q+1)*np.pi/4)*1.3, np.sin((q+1)*np.pi/4)*1.3]
+def clank(f=900., k=1., T=1.2): n = int(SR*T); t = np.arange(n)/SR; w = sum(np.sin(2*np.pi*f*q*t + i)*np.exp(-t/(.30/(1+i*.6)))/(1+i*.5) for i, q in enumerate((1, 1.52, 2.31, 2.97, 4.13))); return (w[:, None]*[.32, .28] + hp(nz(n), 2500)*np.exp(-t/.010)[:, None]*.5)*k
+def groan(T=3., k=1.): n = int(SR*T); t = np.arange(n)/SR; f = 74 + 22*np.sin(2*np.pi*.31*t) + 12*slow(n, 2.5)[:, 0]; ph = 2*np.pi*np.cumsum(f)/SR; w = np.sign(np.sin(ph))*.4 + np.sin(ph*2.02)*.5; e = np.sin(np.pi*np.arange(n)/n)**1.2; return bp(w[:, None]*[1, .8] + nz(n)*.2, 90, 900)*e[:, None]*k # きしむ船体
+def tick(k=1.): n = int(SR*.09); t = np.arange(n)/SR; return (np.sin(2*np.pi*2300*t)*np.exp(-t/.006) + .5*np.sin(2*np.pi*950*t)*np.exp(-t/.014))[:, None]*[.5, .5]*k
