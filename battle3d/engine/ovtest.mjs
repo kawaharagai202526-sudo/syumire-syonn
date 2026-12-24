@@ -1,0 +1,4 @@
+// 文字の見た目を確かめる: 絵の上に文字を重ねた静止画を作る。使い方: node ovtest.mjs <作品> <絵のフォルダ> <出力フォルダ> t1,t2,…
+import fs from 'fs'; import { drawOverlay } from './overlay.js'; import { project } from './core.js'; import { loadFilm, canvasLib } from './load.mjs';
+const [name, dir, out, ts] = process.argv.slice(2), { film, G } = await loadFilm(name), { createCanvas, loadImage } = canvasLib(); fs.mkdirSync(out, { recursive: true });
+for (const t of ts.split(',').map(Number)) { const S = film.scene(t, G), W = 1920, H = 1080, cv = createCanvas(W, H), c = cv.getContext('2d'), f = `${dir}/t${t.toFixed(2)}.jpg`; if (fs.existsSync(f)) c.drawImage(await loadImage(f), 0, 0, W, H); else { c.fillStyle = '#556'; c.fillRect(0, 0, W, H); } const t0 = Date.now(); drawOverlay(c, W, H, S, p => project(S.cam, p, W, H)); if (process.env.V) console.log(t, Date.now() - t0, 'ms'); fs.writeFileSync(`${out}/o${t.toFixed(2)}.jpg`, cv.toBuffer('image/jpeg', 90)); }

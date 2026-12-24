@@ -1,0 +1,7 @@
+// 音をつけるための出来事の一覧（場面の切り替わり・爆発の時刻と距離と左右）を書き出す。使い方: node events.mjs <作品> <出力.json>
+import fs from 'fs'; import { Scene, basis } from '../engine/core.js'; import { loadFilm } from '../engine/load.mjs';
+const [name, out] = process.argv.slice(2), { film, G } = await loadFilm(name), ev = new Map(), B0 = Scene.prototype.burst; let cur = null;
+Scene.prototype.burst = function (e, o) { const k = e.t.toFixed(2) + '_' + (e.x | 0) + '_' + (e.z | 0); if (!ev.has(k)) ev.set(k, { t: e.t, x: e.x, y: e.y ?? G.y(e.x, e.z), z: e.z, h: e.h, kind: e.kind || 'bomb', shot: cur }); return B0.call(this, e, o); };
+for (let t = 0; t < film.T; t += .25) { cur = [...film.SHOTS].reverse().find(s => t >= s.a)?.id; film.scene(t, G); }
+const E = []; for (const e of ev.values()) { const s = film.SHOTS.find(q => q.id === e.shot); if (!s || e.t < s.a - .02 || e.t >= s.b) continue; const S = film.scene(e.t + .01, G), c = S.cam, b = basis(c), d = [e.x - c.eye[0], e.y - c.eye[1], e.z - c.eye[2]], r = Math.hypot(...d), pan = (d[0] * b.r[0] + d[1] * b.r[1] + d[2] * b.r[2]) / r, fr = (d[0] * b.f[0] + d[1] * b.f[1] + d[2] * b.f[2]) / r; E.push({ t: +e.t.toFixed(3), r: Math.round(r), pan: +pan.toFixed(2), fr: +fr.toFixed(2), h: Math.round(e.h), kind: e.kind, shot: e.shot }); }
+E.sort((a, b) => a.t - b.t); fs.writeFileSync(out, JSON.stringify({ T: film.T, shots: film.SHOTS.map(s => ({ id: s.id, a: +s.a.toFixed(3), b: +s.b.toFixed(3) })), TL: film.TL, ev: E })); console.log('T', film.T.toFixed(1), 'events', E.length);
