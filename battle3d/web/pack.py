@@ -37,7 +37,7 @@ def inst(cell=400.):
         o = np.full(len(x), np.nan)
         for h, m in LV:
             u, v = (x-m[0])/m[2], (z-m[1])/m[2]; ok = np.isnan(o) & (u >= 0) & (v >= 0) & (u < h.shape[1]-1) & (v < h.shape[0]-1); i, j = u[ok].astype(int), v[ok].astype(int); a, b = u[ok]-i, v[ok]-j; o[ok] = (h[j, i]*(1-a)+h[j, i+1]*a)*(1-b)+(h[j+1, i]*(1-a)+h[j+1, i+1]*a)*b
-        return o - (x*x+z*z)/12742000
+        return o # 地球の丸みの分は元の高さに入っている
     for s in [k[4:] for k in INFO if k.startswith('set.')]:
         A = np.asarray(arr('set.' + s)); fen = np.array([n.startswith('fence') for n in N])[A[:, 7].astype(int)]; A = A[~fen | (r.random(len(A)) < .5)]; md = A[:, 7].astype(np.uint8); cx, cz = np.floor(A[:, 0]/cell).astype(int), np.floor(A[:, 2]/cell).astype(int); x0, z0 = int(cx.min()), int(cz.min()); nx = int(cx.max())-x0+1; ci = (cz-z0)*nx+(cx-x0); od = np.lexsort((A[:, 0], md, ci)); A, md, ci, cx, cz = A[od], md[od], ci[od], cx[od], cz[od]; n = len(A)
         qx, qz = np.clip((A[:, 0]-cx*cell)/cell*4096, 0, 4095).astype(int), np.clip((A[:, 2]-cz*cell)/cell*4096, 0, 4095).astype(int); dy = np.clip(np.round((A[:, 1]-G(A[:, 0].astype(float), A[:, 2].astype(float)))/.05)+80, 0, 255).astype(np.uint8); tc = A[:, 8].copy().view(np.uint32); sc = np.clip(np.round((A[:, 4:7]-.5)/1.2*31), 0, 31).astype(int); sv = sc[:, 0] | sc[:, 1] << 5 | sc[:, 2] << 10; tv = (tc & 255) >> 3 | ((tc >> 8 & 255) >> 2) << 5 | ((tc >> 16 & 255) >> 3) << 11; q8 = lambda a: (np.round(a/(2*np.pi)*256).astype(int) & 255).astype(np.uint8)
@@ -55,12 +55,26 @@ def models():
         def simp(target):
             k = np.round((P.reshape(-1, 3)-lo)/sz*20000).astype(np.int64); _, fi, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); vv = P.reshape(-1, 3)[fi].astype(np.float32); f = inv.reshape(-1, 3); f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; v2, f2 = fs.simplify(vv, f.astype(np.int32), target_reduction=float(np.clip(1-target/len(f), .01, .995)), agg=4); Q = v2[f2]; g = np.cross(Q[:, 1]-Q[:, 0], Q[:, 2]-Q[:, 0]); a = np.linalg.norm(g, axis=1); ok = a > 1e-6; Q, g = Q[ok], g[ok]/a[ok][:, None]; d = float(sz.max())
             kd = cKDTree(np.concatenate([P.mean(1), fn*d*.25], 1)); _, w = kd.query(np.concatenate([Q.mean(1), g*d*.25], 1), k=min(5, nt)); w = w.reshape(len(Q), -1); aw = ar[w]+1e-9; cc = (C.mean(1)[w]*aw[..., None]).sum(1)/aw.sum(1, keepdims=True); return Q, np.repeat(g[:, None], 3, 1), np.repeat(cc[:, None], 3, 1), mt[w[:, 0]]
-        big = rank(name) == 0; full = (P, Nn, C, mt); t0 = 1500 if big else 700; lv = [full if nt <= t0 else simp(t0)]; t1 = 150 if big else 90; lv.append(lv[0] if nt <= 160 else simp(t1))
+        def paint(Q, g): # 元の面から色と材質を写す
+            d = float(sz.max()); kd = cKDTree(np.concatenate([P.mean(1), fn*d*.25], 1)); _, w = kd.query(np.concatenate([Q.mean(1), g*d*.25], 1), k=min(5, nt)); w = w.reshape(len(Q), -1); aw = ar[w]+1e-9; cc = (C.mean(1)[w]*aw[..., None]).sum(1)/aw.sum(1, keepdims=True); return Q, np.repeat(g[:, None], 3, 1), np.repeat(cc[:, None], 3, 1), mt[w[:, 0]]
+        def cluster(target): # 頂点を粗い格子に寄せて面を減らす（ばらばらの部品が多い廃墟用）
+            for n in (64, 48, 36, 28, 22, 18, 14, 11, 9, 7, 6, 5, 4, 3):
+                h = max(float(sz.max())/n, 1e-3); k = np.round((P-lo)/h).astype(np.int64); u = k[..., 0]*4000001+k[..., 1]*2003+k[..., 2]; ok = (u[:, 0] != u[:, 1]) & (u[:, 1] != u[:, 2]) & (u[:, 0] != u[:, 2]); f = np.sort(u, 1); _, fi = np.unique(f[ok], axis=0, return_index=True); w = np.where(ok)[0][fi]; Q = lo+k[w]*h; Q = np.minimum(np.maximum(Q, lo), hi).astype(np.float32); g = np.cross(Q[:, 1]-Q[:, 0], Q[:, 2]-Q[:, 0]); a = np.linalg.norm(g, axis=1); q = a > 1e-6; Q, g = Q[q], g[q]/a[q][:, None]
+                if len(Q) <= target: return paint(Q, g)
+            return paint(Q, g)
+        def red(target):
+            if nt <= target*1.25: return full
+            r = simp(target) if nt > 60 else full; return r if len(r[0]) <= target*1.6 else cluster(int(target*1.5))
+        full = (P, Nn, C, mt); big = rank(name) == 0; land = name.startswith(('univ', 'stat', 'elev', 'mill', 'pavl')); city = big or name.startswith(('hut', 'shed', 'fence', 'tree', 'bush', 'pole', 'deb', 'rail', 'wag', 'tram', 'loco', 'stack', 'oil', 'wtank', 'wall', 'pier', 'hog', 'trench', 'tent')) and not name.startswith('wtankp')
+        lv = [full, red(1200), red(420)] if land else [red(1700), red(420), red(110)] if big else [red(900), red(110), red(26)] if city else [full, red(900 if nt > 3000 else 420), red(150)]
         for Pq, Nq, Cq, mq in lv:
             q = np.round((Pq.reshape(-1, 3)-lo)/sz*65535).astype(np.uint16); e = enc(Nq.reshape(-1, 3)); c = np.clip(np.round(Cq.reshape(-1, 4)), 0, 255).astype(np.uint8); mm = np.repeat(mq, 3).astype(np.uint8); K = np.concatenate([q.astype(np.int32), e.astype(np.int32), c.astype(np.int32), mm[:, None]], 1); _, fi, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); o = np.argsort(fi); rk = np.empty_like(o); rk[o] = np.arange(len(o)); ix = rk[inv.ravel()]; fi = fi[o]; assert len(fi) < 65536
             VP.append(q[fi]); VN.append(np.concatenate([e[fi].view(np.uint8), mm[fi][:, None]], 1)); VC.append(c[fi]); IX.append(ix.astype(np.uint16)); L.append([vo, len(fi), io, len(ix)]); vo += len(fi); io += len(ix)
         up = fn[:, 1] > .55; wc = lambda s: [round(float(v), 1) for v in ((C.mean(1)[s]*ar[s][:, None]).sum(0)/max(ar[s].sum(), 1e-9))] if s.any() else [90, 80, 70, 255]
         M['models'][name] = {'id': mi, 'lo': [round(float(v), 3) for v in lo], 'sz': [round(float(v), 3) for v in sz], 'lod': L, 'wall': wc(~up), 'roof': wc(up)}
     VP, VN, VC, IX = [np.concatenate(a) for a in (VP, VN, VC, IX)]; M['mdl'] = {'nv': int(vo), 'ni': int(io)}; b = VP.T.astype('<u2'); print('models', len(N), 'verts', vo, 'tris', io//3, 'bytes', put('mdl', (b & 255).astype(np.uint8).tobytes()+(b >> 8).astype(np.uint8).tobytes()+VN.T.tobytes()+VC.T.tobytes()+(IX & 255).astype(np.uint8).tobytes()+(IX >> 8).astype(np.uint8).tobytes()), flush=True)
+def noise(): # 512角の白黒を縦に5枚: むら2枚・波の傾き2枚・立体のむら（64枚を8×8に並べたもの）
+    n = rgba(arr('noise2')); w = rgba(arr('wave')); v = np.asarray(arr('noise3')); t = np.concatenate([np.concatenate([v[j*8+i] for i in range(8)], 1) for j in range(8)], 0); L = [n[..., 0], n[..., 1], w[..., 0], w[..., 1], t]; print('noise', [x.shape for x in L], webp('noise', tiles([Image.fromarray(np.ascontiguousarray(x)) for x in L]), 92))
+    c = json.load(open(W + '/city.json')); f = np.array(c['fires'], float).reshape(-1, 3) if not isinstance(c['fires'][0], list) else np.array(c['fires'], float); print('city', f.shape, put('city', json.dumps({'bank': [[round(float(a), 1) for a in b] for b in c['bank']], 'fires': [[round(a), round(b), round(q, 2)] for a, b, q in f.tolist()]}, separators=(',', ':')).encode()))
 t0 = time.time()
 for w in what: globals()[w](); json.dump(M, open(MF, 'w'), separators=(',', ':')); print(w, round(time.time()-t0, 1), 's', flush=True)
