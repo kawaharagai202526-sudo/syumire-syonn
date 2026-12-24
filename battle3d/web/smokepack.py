@@ -55,5 +55,6 @@ for k, (sid, n, tw) in SP.items():
     B.append(blk); y += blk.shape[1]; print(k, sh, (tw, th), n, 'y', y, round(time.time()-t0, 1), 's', flush=True)
 A = np.concatenate(B, 1); u = lambda a: (np.clip(a, 0, 1)*255+.5).astype(np.uint8); print(A.shape)
 sv = lambda n, im, q: (im.save(f'{O}/{n}.webp', 'WEBP', quality=q, method=5), print(n, os.path.getsize(f'{O}/{n}.webp'), flush=True))
-sv('smA', Image.fromarray(np.stack([u(A[c]) for c in (0, 1, 2)], -1)), 80); sv('smB', Image.fromarray(np.stack([u(A[c]) for c in (3, 4, 5)], -1)), 80); sv('smT', Image.fromarray(u(A[6])), 80); sv('smH', Image.fromarray(u(np.sqrt(A[7]))), 70)
+sv('smA', Image.fromarray(np.stack([u(A[c]) for c in (0, 1, 2)], -1)), 80); sv('smB', Image.fromarray(np.stack([u(A[c]) for c in (3, 4, 5)], -1)), 80); sv('smT', Image.fromarray(u(np.sqrt(A[6]))), 86) # 濃さは平方根で入れる（うすい所に四角いむらを出さない）
+sv('smH', Image.fromarray(u(np.sqrt(A[7]))), 70)
 json.dump({'aw': AW, 'ah': A.shape[1], 'kref': KREF, 'k': META}, open(f'{O}/smoke.json', 'w'), separators=(',', ':'))

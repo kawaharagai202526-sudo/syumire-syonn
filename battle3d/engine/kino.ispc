@@ -50,7 +50,7 @@ struct World {
     uniform RTCScene sS, sD; uniform int nPatch; uniform Patch * uniform patch;
     uniform Inst * uniform instS; uniform Inst * uniform instD;
     uniform int * uniform idx; uniform unsigned int32 * uniform nrm; uniform unsigned int32 * uniform col; uniform float * uniform pos;
-    uniform int * uniform triOfs; uniform Mat * uniform mat;
+    uniform int * uniform triOfs; uniform int * uniform solid; uniform Mat * uniform mat; // solid: 透ける円盤（プロペラ）より前にある三角形の数
     uniform Tex wave, noiseT, detail[6]; uniform unsigned int8 * uniform n3; uniform int n3s; uniform unsigned int16 * uniform bn; uniform int p0, p1; // 使う地形の範囲
     uniform float * uniform seaG; uniform float * uniform seaT[2]; uniform int seaN[2]; uniform int seaLv[2]; uniform int seaO[24]; uniform float seaL[2]; // 海面: 格子の原点、傾きと白波の表（縮小列つき）
 };
@@ -197,7 +197,7 @@ INL void trace(uniform const World * uniform W, float3 o, float3 d, float tn, fl
     uniform RTCIntersectArguments a; rtcInitIntersectArguments(&a); a.flags = coh ? RTC_RAY_QUERY_FLAG_COHERENT : RTC_RAY_QUERY_FLAG_INCOHERENT; rtcIntersectV(W->sS, &r, &a); H.kind = 0; H.t = 1e8f;
     if (r.hit.geomID != -1) { H.t = r.ray.tfar; H.kind = r.hit.instID[0] == 0 ? 1 : 2; H.patch = r.hit.geomID; H.inst = r.hit.instID[0]; H.prim = r.hit.primID; H.u = r.hit.u; H.v = r.hit.v; H.Ng = v3(r.hit.Ng_x, r.hit.Ng_y, r.hit.Ng_z); }
     r.hit.geomID = -1; r.hit.instID[0] = -1; rtcIntersectV(W->sD, &r, &a);
-    if (r.hit.geomID != -1) { H.t = r.ray.tfar; H.kind = r.hit.instID[0] == -1 ? 4 : 3; H.inst = r.hit.instID[0]; H.prim = r.hit.primID; H.u = r.hit.u; H.v = r.hit.v; H.Ng = v3(r.hit.Ng_x, r.hit.Ng_y, r.hit.Ng_z); } }
+    if (r.hit.geomID != -1) { H.t = r.ray.tfar; H.kind = r.hit.instID[0] == -1 ? 4 : 3; H.patch = r.hit.geomID; H.inst = r.hit.instID[0]; H.prim = r.hit.primID; H.u = r.hit.u; H.v = r.hit.v; H.Ng = v3(r.hit.Ng_x, r.hit.Ng_y, r.hit.Ng_z); } }
 
 // ---------------------------------------------------------------- 表面の質感
 struct Surf { float3 N, alb, emit, wc; float rough, spec, metal, sky, water, alpha, ice, foam, slx, slz, oil, hgt; };
@@ -277,7 +277,9 @@ INL void shadeInst(uniform const World * uniform W, uniform const Frame * unifor
     #pragma ignore warning(perf)
     int md = IA[H.inst].model;
     #pragma ignore warning(perf)
-    int tr = W->triOfs[md] + H.prim;
+    int tr = W->triOfs[md] + H.prim; if (H.patch == 1) {
+        #pragma ignore warning(perf)
+        tr += W->solid[md]; }
     #pragma ignore warning(perf)
     int i0 = W->idx[tr*4], i1 = W->idx[tr*4+1], i2 = W->idx[tr*4+2], mt = W->idx[tr*4+3]; float b0 = 1-H.u-H.v; float M[12], Q[12]; for (uniform int k = 0; k < 12; k++) { 
         #pragma ignore warning(perf)
@@ -380,7 +382,9 @@ INL float3 gather(uniform const World * uniform W, uniform const Frame * uniform
                     M[k] = IA[H.inst].m[k]; } }
             N = norm(v3(M[0]*H.Ng.x+M[1]*H.Ng.y+M[2]*H.Ng.z, M[4]*H.Ng.x+M[5]*H.Ng.y+M[6]*H.Ng.z, M[8]*H.Ng.x+M[9]*H.Ng.y+M[10]*H.Ng.z)); if (dot(N, d) > 0) N = -N;
             #pragma ignore warning(perf)
-            int tr = W->triOfs[md] + H.prim;
+            int tr = W->triOfs[md] + H.prim; if (H.patch == 1) {
+        #pragma ignore warning(perf)
+        tr += W->solid[md]; }
             #pragma ignore warning(perf)
             int i0 = W->idx[tr*4];
             #pragma ignore warning(perf)
@@ -401,9 +405,9 @@ export void kRender(uniform const World * uniform W, uniform const Frame * unifo
             float fx = jx < .5f ? sqrt(2*jx)-1 : 1-sqrt(2-2*jx), fy = jy < .5f ? sqrt(2*jy)-1 : 1-sqrt(2-2*jy); float px = x + .5f + fx*.75f, py = y + .5f + fy*.75f; float tm = frac((s + r0)*inv);
             float3 o = v3(lerp(F->cp0[0],F->cp1[0],tm), lerp(F->cp0[1],F->cp1[1],tm), lerp(F->cp0[2],F->cp1[2],tm)); float3 d = camDir(F, px, py, tm);
             if (F->lens > 0) { float a = 2*PI*frac(h5 + r1), rr = sqrt(frac(h7 + r0))*F->lens; float lx = rr*cos(a), ly = rr*sin(a); float3 r, u; for (uniform int i = 0; i < 3; i++) { r[i] = lerp(F->cr0[i],F->cr1[i],tm); u[i] = lerp(F->cu0[i],F->cu1[i],tm); } float3 f = o + d*F->focus; o = o + r*lx + u*ly; d = f - o; }
-            d = norm(d); Hit H; trace(W, o, d, 0.f, tm, true, 3, H); Surf S; bool act = true; float tn = 0;
-            for (uniform int k = 0; k < 3; k++) { bool again = false; if (act) { if (H.kind > 0) { float3 P = o + d*H.t; float fp = pix*H.t; if (H.kind == 1) { float cs = max(abs(dot(norm(H.Ng), d)), .12f); fp = fp/sqrt(cs); foreach_unique (pi in H.patch) shadeTerrain(W, F, pi, P, -d, fp, S); } else if (H.kind == 2) shadeInst(W, F, W->instS, H, P, -d, fp, S); else if (H.kind == 3) shadeInst(W, F, W->instD, H, P, -d, fp, S); else { float cs = max(abs(d.y), .06f); shadeSea(W, F, H, P, fp/sqrt(cs), S); }
-                        if (S.alpha < 1 && S.water == 0 && frac(((s*5 + 3 + k*3) % N + r1)*inv) > S.alpha) again = true; if (H.kind == 1 && S.water > 0 && F->seaHs > 0 && F->clearW <= 0) again = true; } } act = act && again; if (none(act)) break; if (act) { tn = H.t*1.00001f + .01f; trace(W, o, d, tn, tm, false, 3, H); } }
+            d = norm(d); Hit H; trace(W, o, d, 0.f, tm, true, 7, H); Surf S; bool act = true; float tn = 0; float vT = 1; float3 vC = splat(0.f); // 回るプロペラは、ざらつかないように重ねて足す
+            for (uniform int k = 0; k < 7; k++) { bool again = false; if (act) { if (H.kind > 0) { float3 P = o + d*H.t; float fp = pix*H.t; if (H.kind == 1) { float cs = max(abs(dot(norm(H.Ng), d)), .12f); fp = fp/sqrt(cs); foreach_unique (pi in H.patch) shadeTerrain(W, F, pi, P, -d, fp, S); } else if (H.kind == 2) shadeInst(W, F, W->instS, H, P, -d, fp, S); else if (H.kind == 3) shadeInst(W, F, W->instD, H, P, -d, fp, S); else { float cs = max(abs(d.y), .06f); shadeSea(W, F, H, P, fp/sqrt(cs), S); }
+                        if (S.alpha < .5f && S.water == 0 && k < 6) { float a = S.alpha*.62f; vC = vC + S.alb*((1/PI)*vT*a)*(sunc*(.2f + .5f*abs(dot(S.N, sund))) + ambient(F, v3(0,1,0))); vT *= 1 - a; again = true; } else if (k < 2 && S.alpha < 1 && S.water == 0 && frac(((s*5 + 3 + k*3) % N + r1)*inv) > S.alpha) again = true; if (k < 6 && H.kind == 1 && S.water > 0 && F->seaHs > 0 && F->clearW <= 0) again = true; } } act = act && again; if (none(act)) break; if (act) { tn = H.t*1.00001f + .01f; trace(W, o, d, tn, tm, false, 7, H); } }
             float3 col = splat(0.f), am = splat(0.f); float dist = H.t; float3 nn = v3(0,0,0); 
             if (H.kind == 0) { dist = 1e8f; float c = dot(d, sund); if (o.y > 60000.f || true) { float3 TT, LL; float tg = -1; if (F->at.direct) { float3 pp = v3(o.x, o.y+RP, o.z); float rr = len(pp); tg = raySphIn(rr, dot(pp, d)/rr, RP); } aerial(F, o, d, px, py, tg > 0 ? tg : 1e8f, LL, TT); if (tg > 0) { float3 gp = v3(o.x, o.y+RP, o.z) + d*tg; float nl = max(dot(gp, sund)*(1/RP), 0.f); TT = TT*v3(.075f,.080f,.055f)*(nl*F->at.sunI/PI); LL = LL + TT; TT = splat(0.f); } float sd = sstep(cos(F->sunR*1.25f), cos(F->sunR*.85f), c); col = LL + TT*(sd*900.f*F->at.sunI); if (F->night > 0) { float ax = atan2(d.x, d.z)*160, ay = d.y*160; int sx = (int)floor(ax), sy = (int)floor(ay); float h = hash2(sx, sy); if (h > .955f) { float dx = ax - sx - .2f - .6f*hash2(sx+9, sy), dy = ay - sy - .2f - .6f*hash2(sx, sy+5); uniform float iw = 1.f/(160*pix*.85f); float m = (h-.955f)*22.f; col = col + v3(1.f, .97f, .92f)*(F->night*TT.y*.35f*(m*m*m*m + .05f)*exp(-(dx*dx + dy*dy)*iw*iw)); } } } }
             else { float3 P = o + d*H.t; float eps = .004f + H.t*3e-5f; float3 V = -d; float fp = pix*H.t; nn = S.N;
@@ -414,7 +418,7 @@ export void kRender(uniform const World * uniform W, uniform const Frame * unifo
                     if (H.kind == 4 && F->seaHs > 0) { float hh = sat(S.hgt/F->seaHs*.9f + .30f); float bk = sat(.35f + .65f*(d.x*sund.x + d.z*sund.z)*rsqrt(max((d.x*d.x+d.z*d.z)*(sund.x*sund.x+sund.z*sund.z), 1e-6f))); float tilt = sat(1 - nv*1.4f)*.6f + .4f; body = body + v3(.6f,3.2f,2.7f)*(lum(wc)*hh*hh*tilt)*(1/PI)*(sunc*svis*(.30f + 1.1f*bk*bk)*.55f + ambient(F, v3(0,1,0))*.45f); }
                     if (F->clearW > 0 && H.kind == 1) { float3 ext = v3(.42f, .15f, .13f)*F->clearW; float c1 = dot(V, wn); float et = 1/1.333f; float kk = max(1 - et*et*(1 - c1*c1), 0.f); float3 Rd = norm(d*et + wn*(et*c1 - sqrt(kk))); Rd.y = min(Rd.y, -.05f); Hit Hb; trace(W, P + v3(0, -.06f, 0) + Rd*.02f, Rd, 0.f, tm, false, 3, Hb); float tf = (F->floorY - P.y)/Rd.y; bool ob = Hb.kind == 3 && Hb.t < tf; float tb = ob ? Hb.t : tf; float3 Q = P + Rd*tb; Surf B2; B2.alb = v3(F->floorC[0], F->floorC[1], F->floorC[2])*(.6f + .8f*fbm(Q.x*.13f, Q.z*.13f, 4)); B2.N = v3(0,1,0); B2.sky = 1; if (ob) shadeInst(W, F, W->instD, Hb, Q, -Rd, max(fp, .02f), B2);
                         float dep = max(P.y - Q.y, 0.f); float cu = Q.x*.31f + F->time*.10f, cv = Q.z*.31f - F->time*.07f; float cz = abs(vnoise(cu + 1.7f*vnoise(cv*1.3f, cu*1.1f + F->time*.3f), cv + 1.3f*vnoise(cu*1.2f + 5, cv - F->time*.25f)) - .5f); float ca = lerp(1.f, .45f + 1.9f*exp(-cz*13.f), sat(dep*.35f)*exp(-dep*.10f)); float3 down = vexp(ext*(-dep/max(sund.y, .35f))); float3 Lb = B2.alb*(1/PI)*(sunc*svis*max(dot(B2.N, sund), .15f)*ca + ambient(F, B2.N)*B2.sky)*down; float3 up = vexp(ext*(-tb)); body = Lb*up + body*v3(1-up.x, 1-up.y, 1-up.z); }
-                    col = rc*fr + sp + body*(1-fr); if (S.foam > .003f) { float3 fc = v3(.74f,.77f,.78f)*(1/PI)*(sunc*svis*max(dot(wn, sund), 0.f) + ambient(F, wn)*.9f); float fo = sat(S.foam); col = lerp(col, fc, fo*.92f); fr = fr*(1 - fo); } if (a < 1) { float3 pl = S.alb*(1/PI)*(sunc*svis*wup + ambient(F, v3(0,1,0))); col = lerp(pl, col, a); } col = col + S.emit; col = col + wc*2.f*lightsAt(W, F, P, wn, frac(r0+hb), tm, F->nLight > 0); rfS = rfS + rc*fr*inv; rw += fr*inv; nn = v3(0,1,0); aoS = aoS + splat(1.f); aoW += 1; }
+                    col = rc*fr + sp + body*(1-fr); if (S.foam > .003f) { float3 fc = v3(.74f,.77f,.78f)*(1/PI)*(sunc*svis*max(dot(wn, sund), 0.f) + ambient(F, wn)*.9f); float fo = sat(S.foam); col = lerp(col, fc, fo*.92f); fr = fr*(1 - fo); } if (a < 1) { float3 pl = S.alb*(1/PI)*(sunc*svis*wup + ambient(F, v3(0,1,0))); col = lerp(pl, col, a); } col = col + S.emit; col = col + wc*2.f*lightsAt(W, F, P, wn, frac(r0+hb), tm, F->nLight > 0); rfS = rfS + rc*(fr*inv*vT); rw += fr*inv*vT; nn = v3(0,1,0); aoS = aoS + splat(1.f); aoW += 1; }
                 else { float nl = dot(S.N, Ld); bool need = nl > 0 && sund.y > -.02f; bool sh = occl(W, P + Ng*eps + S.N*eps, Ld, 1e6f, tm, need); float3 sv = need && !sh ? sunShadowSmoke(F, P)*cloudShade(W, F, P) : splat(0.f);
                     float3 f0 = lerp(splat(S.spec), S.alb, S.metal); float3 kd = S.alb*(1-S.metal); float3 dl = sunc*sv*max(nl, 0.f); col = kd*(1/PI)*dl + sunSpec(F, S.N, V, Ld, S.rough*S.rough, f0)*sunc*sv; am = kd*(1/PI)*ambient(F, S.N)*S.sky;
                     if (any(S.rough < .6f)) { if (S.rough < .6f) { float3 R = d - S.N*(2*dot(d,S.N)); float nv = max(dot(V,S.N),0.f); float3 fr = f0 + (splat(1-S.rough)*.9f)*pow(1-nv, 5.f); float g = 1 - S.rough; am = am + fr*lerp(ambient(F, R)*(1/PI), skyL(F->at, v3(R.x, max(R.y, .02f), R.z)), g*g)*S.sky; } }
@@ -422,7 +426,7 @@ export void kRender(uniform const World * uniform W, uniform const Frame * unifo
                     if (s < F->aoN) { float a1 = 2*PI*frac(rad(2, s+7) + r1), a2 = frac(rad(3, s+7) + r0 + .31f*r1); float3 t = norm(cross(S.N, abs(S.N.y) < .9f ? v3(0,1,0) : v3(1,0,0))); float3 b = cross(S.N, t); float rr = sqrt(a2); float3 ad = t*(rr*cos(a1)) + b*(rr*sin(a1)) + S.N*sqrt(max(0.f,1-a2)); float3 g = gather(W, F, P + S.N*(eps*2+.01f), norm(ad), F->aoDist, tm); float3 ea = ambient(F, S.N); aoS = aoS + v3(min(g.x*PI/max(ea.x,1e-6f), 6.f), min(g.y*PI/max(ea.y,1e-6f), 6.f), min(g.z*PI/max(ea.z,1e-6f), 6.f)); aoW += 1; } }
                 if (F->shell[0] > 0) { float h1 = 9000.f/max(-d.y, .12f); float3 q = P - d*h1; float c = shellC(W, F, q.x, q.z); uniform float sk = 7000.f/max(F->sun[1], .25f); float cs2 = shellC(W, F, P.x+sund.x*sk, P.z+sund.z*sk); float c3 = shellC(W, F, q.x+sund.x*9000.f, q.z+sund.z*9000.f); col = col*(1-.62f*cs2*(1-c)); am = am*(1-.25f*cs2); float sy = F->globe > 0 ? sat((P.x*sund.x + (P.y + RP)*sund.y + P.z*sund.z)*(1.f/RP)*1.6f + .06f) : max(sund.y, 0.f); float3 cl = (sunc*((F->globe > 0 ? sy : .25f+.75f*sy)*(1.05f-.40f*sat(c3-c*.35f))) + ambient(F, v3(0,1,0))*.8f)*(1.05f/PI); col = lerp(col, cl, c); am = am*(1-c); }
                 float3 LL, TT; if (abs(H.t - aD) > .04f*aD) { aerial(F, o, d, px, py, H.t, aL, aT); aD = H.t; } col = col*aT + aL; am = am*aT; if (S.water > 0) { } }
-            float m = max(col.x, max(col.y, col.z)); if (m*F->exposure > 24.f) col = col*(24.f/(m*F->exposure)); // 突出した輝点をおさえる
+            if (vT < 1) { col = vC + col*vT; am = am*vT; } float m = max(col.x, max(col.y, col.z)); if (m*F->exposure > 24.f) col = col*(24.f/(m*F->exposure)); // 突出した輝点をおさえる
             if (isnan(col.x) || isnan(col.y) || isnan(col.z)) col = splat(0.f); dirS = dirS + col; ambS = ambS + am; nS = nS + nn; dS += 1.f/dist; dmin = min(dmin, dist); }
         int i = y*F->w + x; 
         #pragma ignore warning(perf)
