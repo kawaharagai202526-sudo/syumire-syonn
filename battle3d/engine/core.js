@@ -40,7 +40,7 @@ export class Scene {
   label(p, text, o = {}) { if ((o.a ?? 1) > .01) this.labels.push({ p, text, a: 1, kind: 'place', ...o }); return this; }
 }
 // カメラの向き・右・上
-export function basis(c, asp = 16 / 9) { const f = norm(sub(c.at, c.eye)); let r = norm(cross(f, [0, 1, 0])), u = cross(r, f); if (c.roll) { const a = Math.cos(c.roll), b = Math.sin(c.roll), q = add(mul(r, a), mul(u, b)); u = add(mul(u, a), mul(r, -b)); r = q; } return { f, r, u, tan: Math.tan(rad(c.fov) / 2) }; } // fov は縦の画角（度）
+export function basis(c, asp = 16 / 9) { const f = norm(sub(c.at, c.eye)); let r = norm(cross(f, c.up || [0, 1, 0])), u = cross(r, f); if (c.roll) { const a = Math.cos(c.roll), b = Math.sin(c.roll), q = add(mul(r, a), mul(u, b)); u = add(mul(u, a), mul(r, -b)); r = q; } return { f, r, u, tan: Math.tan(rad(c.fov) / 2) }; } // fov は縦の画角（度）
 export function project(c, p, W, H) { const b = c._b || (c._b = basis(c)), d = sub(p, c.eye), z = dot(d, b.f); if (z <= 0) return null; return [W / 2 + dot(d, b.r) / z / b.tan * H / 2, H / 2 - dot(d, b.u) / z / b.tan * H / 2, z]; }
 export const sunDir = (az, el) => { const a = rad(az), e = rad(el); return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; }; // 方位: 北0 東90
 // 地面の高さ（外側の粗い格子と内側の細かい格子）
