@@ -451,6 +451,7 @@ def legend(img, sc, t, local, a):
         lay, d = new_layer()
         x0, y0 = 50, 1262
         if kind == 'map':
+            y0 = 1326                                   # 南の国境を隠さない位置（字幕の枠より上）
             card(d, (x0, y0, x0 + 570, y0 + 62), (110, 150, 190), (8, 16, 30), 14, 2)
             d.rectangle((x0 + 18, y0 + 18, x0 + 50, y0 + 44), fill=G_TOP + (255,), outline=G_LINE + (255,), width=3)
             d.text((x0 + 66, y0 + 31), 'ドイツ国の国境（1933年ごろ・略図）', font=F(27), fill=(255, 255, 255, 255), anchor='lm')
@@ -505,8 +506,8 @@ def claim_cards(img, sc, t):
     a = ramp(t, ss(3, 2) - 0.05, ss(3, 2) + 0.3) * out
     if a > 0.01:
         lay, d = new_layer()
-        card(d, (240, 742, W - 240, 822), GOLD, (40, 30, 10))
-        ctext(d, W // 2, 782, '放火の真相：諸説あり', 46, (255, 240, 205))
+        card(d, (240, 1168, W - 240, 1248), GOLD, (40, 30, 10))
+        ctext(d, W // 2, 1208, '放火の真相：諸説あり', 46, (255, 240, 205))
         img = commit(img, lay, a)
     return img
 
@@ -554,7 +555,7 @@ def decree_panel(img, sc, t):
             ctext(d, x0 + 155, 1003, '停止', 34, (255, 224, 170))
         img = commit(img, lay, a)
     s3 = ss(4, 2)
-    for y, s_, t0 in ((1100, '起訴なしの拘束が可能に', s3 + 0.1), (1190, '数週間で数万人が収容所へ', s3 + 0.55)):
+    for y, s_, t0 in ((1100, '起訴なしの拘束が可能に', s3 - 0.9), (1190, '数週間で数万人が収容所へ', s3 - 0.4)):
         a = ramp(t, t0, t0 + 0.3) * ck
         if a > 0.01:
             lay, d = new_layer()
@@ -591,7 +592,7 @@ def kroll_labels(img, sc, t, cam):
     return commit(img, lay, a)
 
 # ---------- 議場の席 ----------
-# 席の丸は全部で647個（英語版Wikipediaの総議席数）。内訳は288・52・120・81と、残り106（中央党など）。
+# 席の丸は全部で647個（Statistisches Jahrbuch für das Deutsche Reich 1933 の総議席数）。内訳は288・52・120・81と、残り106（中央党など）。
 GROUPS = [('kpd', 81, C_KPD), ('spd', 120, C_SPD), ('etc', 106, C_ETC), ('dnvp', 52, C_DNVP), ('nsd', 288, C_NSD)]
 def make_seats():
     total = sum(n for _, n, _ in GROUPS)
@@ -618,7 +619,12 @@ assert len(SEATS) == 647
 _spd = [i for i, s_ in enumerate(SEATS) if s_[0] == 'spd']
 ABSENT = set(sorted(_spd, key=lambda i: -(math.hypot(SEATS[i][2], SEATS[i][3])))[:26])
 assert len(ABSENT) == 26
+def _near(idx, x, y):
+    """画面の (x, y) に最も近い席"""
+    return min(idx, key=lambda i: (lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)(HCAM.p(SEATS[i][2], SEATS[i][3], 0.05)))
 HCAM = Cam(0.0, 2.3, 13.0, 58, 965)
+KPD_TIP = _near([i for i, s_ in enumerate(SEATS) if s_[0] == 'kpd'], 155, 1055)
+SPD_TIP = _near(ABSENT, 310, 865)
 
 def draw_seats(d, cam, t, kpd_off, spd_off, focus=None, fk=0.0):
     order = sorted(range(len(SEATS)), key=lambda i: -SEATS[i][3])
@@ -650,11 +656,6 @@ def stage_floor(d, cam):
 def seat_pt(group, inner=False):
     idx = [i for i, s_ in enumerate(SEATS) if s_[0] == group and i not in ABSENT]
     xs = [SEATS[i][2] for i in idx]; ys = [SEATS[i][3] for i in idx]
-    p = HCAM.p(sum(xs) / len(xs), sum(ys) / len(ys), 0.05)
-    return (p[0], p[1])
-
-def absent_pt():
-    xs = [SEATS[i][2] for i in ABSENT]; ys = [SEATS[i][3] for i in ABSENT]
     p = HCAM.p(sum(xs) / len(xs), sum(ys) / len(ys), 0.05)
     return (p[0], p[1])
 
@@ -697,21 +698,21 @@ def chamber_panel(img, sc, t):
     a = ck * ramp(t, t_in + 0.5, t_in + 0.85) * (1 - ramp(t, s3 - 0.15, s3 + 0.15))
     if a > 0.01:
         lay, d = new_layer()
-        card(d, (70, 515, W - 70, 745), GOLD)
-        ctext(d, W // 2, 553, '3月5日の総選挙', 34, (255, 226, 140))
-        ctext(d, W // 2, 604, 'ナチ党288議席。', 42)
-        ctext(d, W // 2, 656, '連立相手（52議席）と合わせ過半数、', 36, maxw=880)
-        ctext(d, W // 2, 708, '憲法の変更に必要な3分の2には届かず', 36, maxw=880)
+        card(d, (60, 515, W - 60, 705), GOLD)
+        ctext(d, W // 2, 550, '3月5日の総選挙', 32, (255, 226, 140))
+        ctext(d, W // 2, 609, 'ナチ党288＋連立相手52＝過半数', 46, maxw=900)
+        ctext(d, W // 2, 669, '憲法の変更に必要な3分の2には届かず', 40, maxw=900)
         img = commit(img, lay, a)
     # 共産党・社会民主党の空席
     out = 1 - ramp(t, S6 - 0.3, S6 + 0.0)
-    for x0, x1, head, sub, pt, t0, col in (
-            (50, 500, '共産党81議席', '緊急令に基づき無効', seat_pt('kpd'), s3 + 0.35, C_KPD),
-            (540, 1030, '社会民主党26人が欠席', '拘束・逃亡など', absent_pt(), spd_t, C_SPD)):
+    kp = HCAM.p(*SEATS[KPD_TIP][2:], 0.05); ap = HCAM.p(*SEATS[SPD_TIP][2:], 0.05)
+    for x0, x1, head, sub, start, pt, t0, col in (
+            (50, 500, '共産党81議席', '緊急令に基づき無効', (110, 710), (kp[0], kp[1]), s3 + 0.35, C_KPD),            # 左端寄りから下ろす
+            (540, 1030, '社会民主党26人が欠席', '拘束・逃亡など', (560, 700), (ap[0], ap[1]), spd_t, C_SPD)):     # 空席の右上寄りへ
         a = ck * ramp(t, t0, t0 + 0.3) * out
         if a > 0.01:
             lay, d = new_layer()
-            leader(d, ((x0 + x1) / 2 if x0 < 100 else 560, 700), pt, col)
+            leader(d, start, pt, col)
             card(d, (x0, 560, x1, 710), col)
             ctext(d, (x0 + x1) / 2, 604, head, 40, maxw=x1 - x0 - 30)
             ctext(d, (x0 + x1) / 2, 666, sub, 34, (255, 232, 190), maxw=x1 - x0 - 30)
@@ -733,7 +734,7 @@ def chamber_panel(img, sc, t):
         card(d, (70, 520, W - 70, 1030), C_SPD, (10, 24, 30), 28, 5)
         ctext(d, W // 2, 590, '社会民主党', 38, (200, 236, 212))
         ctext(d, W // 2, 660, 'ヴェルス党首', 60)
-        ctext(d, W // 2, 732, '3月23日、全権委任法の採決の演説', 34, (190, 206, 226), maxw=860)
+        ctext(d, W // 2, 732, '3月23日、全権委任法への反対演説', 34, (190, 206, 226), maxw=860)
         d.line((180, 782, W - 180, 782), fill=C_SPD + (255,), width=3)
         ctext(d, W // 2, 850, 'Freiheit und Leben kann man uns nehmen,', 36, (236, 232, 214), maxw=860)
         ctext(d, W // 2, 905, 'die Ehre nicht.', 36, (236, 232, 214))
@@ -743,7 +744,7 @@ def chamber_panel(img, sc, t):
 
 # ---------- 【8】採決の結果 ----------
 VCAM = Cam(0.0, 0.0, 10.0, 66, 880)
-VX0, VW = -3.6, 6.6       # 棒の左端と、444票の長さ
+BAR_X, BAR_L, BAR_H, BAR_Y = 190, 660, 84, (762, 930)   # 棒の左端・444票の長さ・高さ・上端（画面の座標）
 
 def result_times(sc):
     S8 = sc.S(8); s2 = sc.ss(8, 1)
@@ -763,20 +764,18 @@ def result_panel(img, sc, t):
     ctext(d, W // 2, 470, sc.result_title, 42, maxw=W - 100)
     q = poly_clip(VCAM, [(-4.1, -2.0), (4.1, -2.0), (4.1, 2.55), (-4.1, 2.55)], 0.0)
     if q: d.polygon(q, fill=(16, 26, 44, 255), outline=(110, 150, 190, 255))
-    for (name, val), yc, col in zip(sc.result_items, (0.85, -0.95), ((178, 184, 196), C_SPD)):
-        ln = VW * val / 444.0 * prog
-        if ln > 0.005:
-            box(d, VCAM, VX0, yc - 0.42, VX0 + ln, yc + 0.42, 0.0, 0.35, col)
-        lp = VCAM.p(VX0, yc + 0.62, 0.35)
-        d.text((lp[0], lp[1] - 20), name, font=F(40), fill=(255, 255, 255, 255), anchor='lm')
+    for (name, val), y, col in zip(sc.result_items, BAR_Y, ((178, 184, 196), C_SPD)):
+        ln = BAR_L * val / 444.0 * prog                     # 画面上の長さは票数に比例（444と94で同じ目盛り）
+        if ln >= 1:
+            d.rectangle((BAR_X, y - 12, BAR_X + ln - 1, y - 1), fill=mix(col, (255, 255, 255), 0.3) + (255,))     # 上の面（厚み。横には出さない）
+            d.rectangle((BAR_X, y, BAR_X + ln - 1, y + BAR_H - 1), fill=col + (255,))
+        d.text((BAR_X, y - 40), name, font=F(40), fill=(255, 255, 255, 255), anchor='lm')
     img = commit(img, lay, ck)
     if full > 0.01:
         lay, d = new_layer()
         (n0, v0), (n1, v1) = sc.result_items
-        p = VCAM.p(VX0 + VW - 0.2, 0.85 - 0.08, 0.35)
-        d.text((p[0], p[1]), str(v0), font=F(72), fill=(16, 22, 36, 255), anchor='rm')
-        p = VCAM.p(VX0 + VW * v1 / 444.0 + 0.3, -0.95, 0.35)
-        d.text((p[0], p[1]), str(v1), font=F(72), fill=(255, 255, 255, 255), anchor='lm', stroke_width=3, stroke_fill=(8, 14, 26, 255))
+        d.text((BAR_X + BAR_L - 20, BAR_Y[0] + BAR_H // 2), str(v0), font=F(72), fill=(16, 22, 36, 255), anchor='rm')
+        d.text((BAR_X + BAR_L * v1 / 444.0 + 26, BAR_Y[1] + BAR_H // 2), str(v1), font=F(72), fill=(255, 255, 255, 255), anchor='lm', stroke_width=3, stroke_fill=(8, 14, 26, 255))
         img = commit(img, lay, full * ck)
     a = ck * ramp(t, S8 + 0.6, S8 + 0.95)
     if a > 0.01:
@@ -851,7 +850,7 @@ def date_chip(sc, t):
     lid, tx = cur
     if '／' in tx:
         parts = tx.split('／')
-        k = 1 if t >= sc.ss(lid, 1) else 0
+        k = 1 if t >= sc.ss(lid, 1) + 0.25 else 0
         return parts[k], 1.0
     return tx, 1.0
 
