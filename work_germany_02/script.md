@@ -1,7 +1,7 @@
 # WW2ドイツ 第2回：国会議事堂放火事件と全権委任法（1933）　約60秒台本
 
 話者：女声2＝ナレーション。【中性】＝登場人物の実際の発言（**1か所**：社会民主党 ヴェルス党首）。ヒトラーやナチ党幹部の言葉は引用しない。
-時刻は概算。実測は `out/timings.json`（合計61.16秒）。字幕は「／」で行、「｜」で画面を区切る（1画面2行まで）。
+時刻は概算。実測は `out/timings.json`（合計61.88秒。見出しの秒は概算で、映像は timings.json に合わせる）。字幕は「／」で行、「｜」で画面を区切る（1画面2行まで）。
 
 ## セリフ
 
@@ -102,5 +102,5 @@
 
 ## 音声と尺
 - AquesTalk の合成は `LinkError … "mmap_write16"` で失敗（依存 `v86` の新版 0.5.524 と `aquestalk.js` 1.0.7 が合わないためと見られる）。`common/env.md` の代用手順で Open JTalk（HTSボイス「Mei」、中性は8半音下げ）を使う。
-- 実測：合計 61.16 秒（`out/timings.json`）。読みは `pyopenjtalk.g2p` で全9セリフを確認した。
+- 実測：合計 61.88 秒（`out/timings.json`）。読みは `pyopenjtalk.g2p` で全9セリフを確認した。
 - 最後の場面のクレジットは「音声：Open JTalk（HTSボイス「Mei」© Nagoya Institute of Technology, CC BY 3.0）」。
