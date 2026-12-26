@@ -7,7 +7,16 @@
   "s1.research": {
    "at": "2026-12-26T18:02:12+09:00",
    "note": ""
+  },
+  "s1.script": {
+   "at": "2026-12-26T18:07:45+09:00",
+   "note": ""
   }
  },
- "notes": []
+ "notes": [
+  {
+   "at": "2026-12-26T18:07:45+09:00",
+   "text": "AquesTalk が LinkError(mmap_write16) で失敗（依存 v86 の 0.5.524 が原因と推定。setup_tts.sh は v86 の版を固定していない）。env.md の代用手順で Open JTalk(Mei) を使用"
+  }
+ ]
 }
