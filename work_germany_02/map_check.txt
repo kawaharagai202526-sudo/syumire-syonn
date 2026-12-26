@@ -22,7 +22,7 @@ WW2ドイツ 第2回 地図の確認（作成班）
 - 火災の表現：2月27日の場面は窓の明かりと薄い煙のみ（炎・人は描かない）。3月23日の場面の国会議事堂はドームを焼けた色にする。
 
 4. 議場の席の図（地図ではないが位置の図として記録）
-- 丸は647個。根拠：Statistisches Jahrbuch für das Deutsche Reich 1933「XXI. Wahlen und Abstimmungen」539頁の表「Zusammensetzung des Reichstags bei Beginn der Legislaturperioden」1933年3月6日の列（https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1933/pdf/514401303_0583.pdf 。監査R1の指示を受け、2026-12-26 に作成班がPDFを開いて確認）。
+- 丸は647個。根拠：Statistisches Jahrbuch für das Deutsche Reich 1933「XXI. Wahlen und Abstimmungen」539頁の表「Zusammensetzung des Reichstags bei Beginn der Legislaturperioden」1933年3月5日の列（https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1933/pdf/514401303_0583.pdf 。監査R1の指示を受け、2026-12-26 に作成班がPDFを開いて確認）。
   総数647、ナチ党288、国家人民党52、社会民主党120、共産党81。画面の「中央党など」106は残り（647−541。中央党は同じ表で74）。
 - 空席にする丸は共産党81個（全部）と社会民主党26個。割合は丸の数のとおり。席の並びは模式図（画面に表示）。
 
