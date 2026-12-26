@@ -29,9 +29,9 @@ WW2ドイツ 第2回：国会議事堂放火事件と全権委任法（1933）
 【補足】
 ・首相就任の約1か月後の事件です。緊急令の名目は「国家を危うくする共産党の暴力行為の防止」で、内容はそれを大きく超えました（資料1）。
 ・放火の真相は今も諸説があります（ルッベの単独犯行説、ナチ党の関与説など）。ドイツ歴史博物館は、ナチ党の自作自演とする左派の主張も未証明とします（資料1）。USHMMは、共産党が蜂起を計画していたという前提は誤りとします（資料7）。
-・賛成444は、共産党の議席を無効にしなくても必要な多数でした（資料2）。
-・画面の議席（3月5日の選挙、全647）：ナチ党288、国家人民党52、社会民主党120、共産党81（資料9）。
-・地図：国境（1933年ごろ）と建物はおおよその略図。色分け・前線なし。
+・賛成444は、共産党の議席を無効にしなくても3分の2を超えていました（資料2）。
+・画面の議席（3月5日の選挙、全647）：ナチ党288、国家人民党52、社会民主党120、共産党81、ほか106（資料9）。
+・地図：国境（1933年ごろ）と建物はおおよその略図。塗りはドイツ国、前線なし。
 
 【参考資料】（DHM＝ドイツ歴史博物館、USHMM＝米国ホロコースト記念博物館。閲覧は2026-12-26）
 1. DHM「Der Reichstagsbrand」 https://www.dhm.de/lemo/kapitel/ns-regime/etablierung-der-ns-herrschaft/reichstagsbrand
@@ -42,7 +42,7 @@ WW2ドイツ 第2回：国会議事堂放火事件と全権委任法（1933）
 6. USHMM「Law for the Restoration of the Professional Civil Service」 https://encyclopedia.ushmm.org/content/en/article/law-for-the-restoration-of-the-professional-civil-service
 7. USHMM「The Reichstag Fire」 https://encyclopedia.ushmm.org/content/en/article/the-reichstag-fire
 8. Wikipedia英語版（二次資料）「Marinus van der Lubbe」 https://en.wikipedia.org/wiki/Marinus_van_der_Lubbe
-9. ドイツ帝国統計年鑑1933（議席表） https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1933/pdf/514401303_0583.pdf
+9. ドイツ帝国統計年鑑1933（539頁） https://digi.bib.uni-mannheim.de/fileadmin/statjahrb/514401303_1933/pdf/514401303_0583.pdf
 引用：ヴェルス党首の3月23日の演説（資料2から訳出。議事録原本は未確認）。
 
 【シリーズ案内】
